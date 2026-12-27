@@ -12,6 +12,8 @@ The castle starts far off and gets closer with every win. The road splits on the
 
 **Lord Karasu holds the castle, and he learns.** Win with arrows and his men start carrying shields. Win with cavalry and they pick up spears. He tells you so in a scene of his own, and the only way round it is to fight differently for a while. He has 2,400 men in the valley: whoever you kill is gone, and whoever gets away is waiting for you at the castle. You can rest a day to let your wounded recover or the rain pass, but he uses the day too.
 
+**Pick them off on the way.** When he has to march to a battle, you can send 50 men to wait in the trees beside the road the evening before. Let the spears go by, hit his archers, and get out before the riders come. Whoever falls there is missing from the battle.
+
 In **rain** guns are slow, arrows fall short and nothing burns. In **fog** you only see what's near your own men.
 
 Things happen on the road: a burning village, a captured captain, a white fox. You decide what to do, and some of it comes back later. Then you make camp. Three people come to the fire with an offer, such as farmers with spears, traders with guns or a healer, and you can take one. You also decide how your men are split: 300 spears can be one big block, three units, or anything between, up to nine units in all.

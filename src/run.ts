@@ -3,6 +3,7 @@ import { BATTLES, battle, host } from './battles.ts';
 import type { Knows } from './captain.ts';
 import { type Sky, land } from './land.ts';
 import { type PlaceId, place } from './places.ts';
+import { DUSK, LIGHT, column } from './raid.ts';
 import { type Muster, Sim } from './sim.ts';
 import { story, tale } from './stories.ts';
 import { type Kind, STATS, type Trick, files } from './units.ts';
@@ -11,6 +12,7 @@ import { clamp, rng } from './util.ts';
 export type Squad = { kind: Kind; men: number };
 /** A place on the road ahead: what's fought there and what winning it brings. `hard`: more of them, and more for you. */
 export type Stop = { id: PlaceId; prize: string; hard: boolean };
+export type Raid = { step: number; id: PlaceId; cut: number[]; lost: number };
 export type Run = {
   seed: number;
   /** Battles won. The next one is in `rows[step]`. */
@@ -36,6 +38,8 @@ export type Run = {
   mind: Partial<Record<Trick, number>>;
   /** What he's just found out, until you've heard about it. */
   word: Trick | '';
+  /** The skirmish before this battle, if there was one: where he was going, how many fell of each of his units, and how many of yours. */
+  raid: Raid | null;
   /** What you chose, for the notes and the end. */
   took: string[]; killed: number; lost: number;
 };
@@ -77,7 +81,7 @@ function lay(seed: number): Stop[][] {
   return rows;
 }
 export function begin(seed: number, style = 'anvil'): Run {
-  const run: Run = { seed, step: 0, rows: lay(seed), path: [], army: first(1, style), grade: {}, quiver: 1, offers: [], news: '', story: null, seen: [], marks: [], edge: 1, took: [style], killed: 0, lost: 0, host: HOST, day: 0, sky: 'clear', hurt: {}, mind: {}, word: '' };
+  const run: Run = { seed, step: 0, rows: lay(seed), path: [], army: first(1, style), grade: {}, quiver: 1, offers: [], news: '', story: null, seen: [], marks: [], edge: 1, took: [style], killed: 0, lost: 0, host: HOST, day: 0, sky: 'clear', hurt: {}, mind: {}, word: '', raid: null };
   night(run); return run;
 }
 /** A run as it was kept on the phone. One from an older version gets the road it never had; null if it's nothing of ours. */
@@ -156,8 +160,45 @@ export const odds = (run: Run, s = stop(run)): number => run.edge * (s.hard ? 1.
 export function field(run: Run, go = 0, same = false): Sim {
   const b = next(run); if (!same) place(b.id, run.seed * 10 + run.step, run.step); land.sky = run.sky;
   if (b.id === 'castle' && run.marks.includes('gate')) for (const g of land.gaps) g.hp = 0; // somebody inside kept his word
-  const last = b.id === 'castle', theirs = last ? host(b, (garrison(run) / b.weight) * odds(run), GRADE[run.step]) : host(b, Math.min(MIGHT[run.step] * odds(run), run.host * 0.7), GRADE[run.step]);
-  return new Sim(stand(run.army, run), braced(theirs, knows(run)), run.seed + run.step * 7 + go * 101, b.goal());
+  return new Sim(stand(run.army, run), theirs(run, b), run.seed + run.step * 7 + go * 101, b.goal());
+}
+/** Who you'd meet there: armed for you, and without those you've already picked off on the road. */
+function theirs(run: Run, b = next(run)): Muster[] {
+  const cut = picked(run)?.cut ?? [], all = run.host + cut.reduce((a, n) => a + n, 0); // the dead count once: they're missing here, not from his whole army as well
+  const list = b.id === 'castle' ? host(b, (garrison({ host: all }) / b.weight) * odds(run), GRADE[run.step]) : host(b, Math.min(MIGHT[run.step] * odds(run), all * 0.7), GRADE[run.step]);
+  return braced(list, knows(run)).map((m, i) => ({ ...m, men: Math.max(4, m.men! - (cut[i] ?? 0)) }));
+}
+
+// ---- the evening before: 50 men beside the road he has to come down
+/** What came of it, if you've been out before this battle. */
+export const picked = (run: Run): Raid | null => (run.raid && run.raid.step === run.step && run.raid.id === stop(run).id ? run.raid : null);
+/** One evening for each battle, and only where he has to march. */
+export const marching = (run: Run): string => (run.raid?.step === run.step ? '' : next(run).march ?? '');
+/** Two small units you could send. */
+export type Party = { kinds: [Kind, Kind]; men: number };
+/** Up to four, from the men you have: the lightest first. */
+export function parties(run: Run): Party[] {
+  const have = (k: Kind, n: number) => men(run, k) >= n + LEAST, bows = (['bow', 'ranger', 'gun'] as const).filter((k) => have(k, 25)), foot = (['sword', 'spear', 'guard'] as const).filter((k) => have(k, 25)), out: Party[] = [];
+  for (const k of bows) if (have(k, 50)) out.push({ kinds: [k, k], men: 50 });
+  if (bows[0] && foot[0]) out.push({ kinds: [bows[0], foot[0]], men: 50 }); if (men(run, 'horse') >= 30) out.push({ kinds: ['horse', 'horse'], men: Math.min(50, Math.floor(men(run, 'horse') / 2) * 2) });
+  for (const k of foot) if (have(k, 50)) out.push({ kinds: [k, k], men: 50 });
+  return out.slice(0, 4);
+}
+/** The road through the woods, with his whole army on its way and your two units among the trees. */
+export function raid(run: Run, p: Party): Sim {
+  const b = next(run); place(b.id, run.seed * 10 + run.step, run.step); const list = column(theirs(run)); place('march', run.seed * 10 + run.step + 5, run.step); land.sky = run.sky;
+  const woods = [...land.woods].sort((a, c) => Math.abs(a.y + 8) - Math.abs(c.y + 8)), a = woods[0] ?? { x: -30, y: -10 }, c = woods.slice(1).find((w) => w.x * a.x > 0) ?? woods[1] ?? { x: a.x, y: a.y + 24 }, n = p.men / 2;
+  const mine = p.kinds.map((kind, i): Muster => { const w = i ? c : a; return { kind, men: n, x: w.x, y: w.y, f: w.x < 0 ? 0 : Math.PI, cols: kind === 'horse' ? 6 : 9, grade: run.grade[kind] ?? 1, quiver: run.quiver, pace: LIGHT[kind] ?? 1 }; });
+  mine.forEach((m) => { m.haste = HASTE; });
+  return new Sim(mine, list, run.seed + run.step * 13, { kind: 'raid', secs: DUSK });
+}
+/** They pick their moment: arrows come faster than in a battle. And of those who ran for their lives, so many never turn up again. */
+const HASTE = 1.35, STRAYS = 1 / 3;
+/** Counts who didn't come back, on both sides. Nobody picks up your wounded out there. */
+export function raided(run: Run, sim: Sim): Raid {
+  const cut: number[] = []; let lost = 0;
+  for (const u of sim.units) { const fell = u.total - u.men.length + (u.side && u.state !== 'ok' && !u.home ? Math.round(u.men.length * STRAYS) : 0); if (u.side) cut[u.tag] = (cut[u.tag] ?? 0) + fell; else { lost += fell; run.killed += u.kills; if (fell) add(run, u.kind, -fell); } }
+  const all = Array.from(cut, (n) => n ?? 0); run.host = Math.max(150, run.host - all.reduce((a, n) => a + n, 0)); run.lost += lost; return (run.raid = { step: run.step, id: stop(run).id, cut: all, lost });
 }
 /** What he's sure of about you: at most two things. He's had longest to think about it at the castle. */
 export function knows(run: Pick<Run, 'mind' | 'step'>): Knows {

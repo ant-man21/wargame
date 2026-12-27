@@ -6,7 +6,7 @@ import type { Season } from './land.ts';
 import { type Scene, type Tonight, portrait } from './looks/scene.ts';
 import { type View, prizeIcon } from './looks/vista.ts';
 import { battle } from './battles.ts';
-import { type Army, LEAST, MOST, ORDER, PRIZES, type Run, ARMIES, RAISE, choose, divide, knows, men, next, offer, prize, shift, stop, take, wait, ways, wounded } from './run.ts';
+import { type Army, LEAST, MOST, ORDER, PRIZES, type Run, ARMIES, RAISE, choose, divide, knows, men, next, offer, prize, shift, stop, take, wait, ways, wounded, type Party, marching, parties, picked } from './run.ts';
 import type { Sim } from './sim.ts';
 import type { Kind, Trick } from './units.ts';
 import { clamp } from './util.ts';
@@ -32,7 +32,7 @@ export function since(a: Run, b: Run): NonNullable<Page['got']> {
   if (b.marks.length > a.marks.length) out.push({ text: 'Somebody will remember this', up: true }); return out;
 }
 
-export type CampOn = { march(): void; road(): void; chose(run: Run): Sim; back(): void; leave(): void; took(run: Run): void };
+export type CampOn = { march(): void; road(): void; chose(run: Run): Sim; back(): void; leave(): void; raid(party: Party): void; took(run: Run): void };
 export class Camp {
   private run!: Run; private camp: Campaign; private on: CampOn; private shut: () => void = () => {}; private marching = false;
   constructor(camp: Campaign, on: CampOn) {
@@ -40,6 +40,7 @@ export class Camp {
     $('#who').addEventListener('click', () => this.offers()); $('#mine').addEventListener('click', () => this.army(this.run, () => this.open(this.run)));
     $('#march').addEventListener('click', () => { if (this.run.offers.length) { this.marching = true; this.offers(); } else on.road(); });
     $('#back2').addEventListener('click', () => on.back()); $('#go2').addEventListener('click', () => on.march());
+    $('#raid').addEventListener('click', () => this.raid());
     $('#leave').addEventListener('click', () => on.leave());
     $('#rest').addEventListener('click', () => { const r = this.run, was = men(r), more = r.host; wait(r); const up = men(r) - was; r.news = `A day goes by. ${up ? `${up} of the wounded are up, and he` : 'He'} has ${r.host - more} more men.`; on.took(r); });
     $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) this.close(); });
@@ -58,10 +59,21 @@ export class Camp {
   /** The card on the map: what's there, who's there, and what it brings. `sim`: both armies, already on the field. */
   way(run: Run, sim: Sim): void {
     this.run = run; const s = stop(run), b = next(run), have = new Map<Kind, number>(); for (const u of sim.units) if (u.side) have.set(u.kind, (have.get(u.kind) ?? 0) + u.total); for (const m of sim.later) have.set(m.kind, (have.get(m.kind) ?? 0) + (m.men ?? 0));
-    $('#way small').textContent = `${DAY[b.way]}${run.sky === 'clear' ? '' : ` in the ${run.sky}`}${s.hard ? ', and more of them than usual' : ''}`; const k = Object.keys(knows(run)) as Trick[]; $('#knows').hidden = !k.length; $('#knows').replaceChildren(...k.map((t) => make('span', '', this.camp.rival.learns[t].card))); $('#way h2').textContent = b.name; $('#way p').textContent = b.brief;
+    this.seen = have; $('#way small').textContent = `${DAY[b.way]}${run.sky === 'clear' ? '' : ` in the ${run.sky}`}${s.hard ? ', and more of them than usual' : ''}`; const k = Object.keys(knows(run)) as Trick[]; $('#knows').hidden = !k.length; $('#knows').replaceChildren(...k.map((t) => make('span', '', this.camp.rival.learns[t].card))); $('#way h2').textContent = b.name; $('#way p').textContent = b.brief;
     $('#foes').replaceChildren(...ORDER.filter((k) => have.get(k)).map((k) => { const e = make('span', '', String(have.get(k))); e.prepend(icon(k, '#b4351f')); e.title = this.camp.unit[k]; return e; })); $('#foes').setAttribute('aria-label', `Your scouts saw: ${[...have].map(([k, n]) => `${n} ${this.camp.unit[k]}`).join(', ')}`);
+    const out = picked(run), cut = out ? out.cut.reduce((a, n) => a + n, 0) : 0; $('#raid').hidden = !marching(run); $('#cut').hidden = !out; $('#cut').textContent = cut ? `${cut} of them never got here.` : 'They all got here.';
     const w = $('#win'), p = PRIZES[s.prize]; w.hidden = !p; if (p) { const c = make<HTMLCanvasElement>('canvas'); c.width = c.height = 72; prizeIcon(c.getContext('2d')!, p.kind, 7, 7, 58, '#2f5d8c'); w.replaceChildren(document.createTextNode('If you win: '), c, make('b', '', prize(run, s))); }
   }
+  /** What the scouts say about his army on the march, and who could go and meet it. */
+  raid(): void {
+    const run = this.run, guest: Partial<Record<Kind, string>> = { bow: 'hunters', ranger: 'yumi', gun: 'guns', sword: 'ronin', spear: 'farmers', guard: 'monks', horse: 'herd' }, all = this.seen.get('horse') ?? 0, low = (k: Kind) => this.camp.unit[k].toLowerCase();
+    this.show('Pick them off', `${next(run).march} ${all > 9 ? `${all} riders are with them, and they\u2019ll come when they hear you.` : 'No riders with them.'} Whoever you lose is lost.`, parties(run).map((p) => {
+      const [a, c] = p.kinds, b = make<HTMLButtonElement>('button', 'offer'), t = make('span'); t.append(make('b', '', a === c ? `${p.men} ${low(a)}` : `${p.men / 2} ${low(a)}, ${p.men / 2} ${low(c)}`), make('small', '', a === c ? this.camp.light[a] : 'Some shoot while the others go in')); b.append(portrait(guest[a]!, 74, '#6f86a0'), t);
+      b.addEventListener('click', () => { this.close(); this.on.raid(p); }); return b;
+    }), () => {});
+  }
+  /** Who the scouts saw. */
+  private seen = new Map<Kind, number>();
   /** A board with its name in front of each place you could go to. */
   stops(run: Run, spots: [number, number][], w: number): void {
     const row = run.rows[run.step], all = row.map((s, i) => { const b = make<HTMLButtonElement>('button', '', battle(s.id).name); b.setAttribute('aria-pressed', String(s === stop(run))); b.addEventListener('click', () => { if (s === stop(run)) return; choose(run, i); all.forEach((o, j) => o.setAttribute('aria-pressed', String(i === j))); this.way(run, this.on.chose(run)); }); return b; });

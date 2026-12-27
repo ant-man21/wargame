@@ -4,6 +4,8 @@ import { type Hill, type Land, type Prop, type PropKind, type Season, ground, la
 import { clamp, hash, rng } from './util.ts';
 
 export type PlaceId = 'meadow' | 'bridges' | 'hill' | 'forest' | 'village' | 'raid' | 'pass' | 'stockade' | 'fort' | 'shrine' | 'column' | 'castle';
+/** Places you can't choose on the road: `march` is where you wait for his army before a battle. */
+export type Ground = PlaceId | 'march';
 
 /** The castle on the skyline, by how many battles you've won. Nearer and bigger each time; the last is the castle itself. */
 export const NEARER = [{ y: 285, s: 0.38 }, { y: 258, s: 0.5 }, { y: 230, s: 0.66 }, { y: 200, s: 0.84 }, { y: 172, s: 1 }, { y: 134, s: 1.25 }];
@@ -26,7 +28,9 @@ const rise = (k: Kit, y0: number, y1: number, n: number): Hill[] => Array.from({
 /** Logs from side to side at `y`, but for the gate and the gaps. */
 const palisade = (k: Kit, l: Land, y: number) => { for (let x = -92; x < 92; x += 4) if (l.gaps.every((g) => Math.abs(x + 2 - g.x) > g.w / 2 + (g.hp ? 2.6 : 1.4))) k.put('fence', x + 2, y, 1, Math.PI / 2); for (const g of l.gaps) if (g.hp) { k.put('fgate', g.x, y, 1, Math.PI / 2); k.put('door', g.x, y, 0.8, Math.PI / 2); } else for (const s of [-1, 1]) k.put('stake', g.x + s * (g.w / 2 + 1), y, 0.8, Math.PI / 2); };
 
-const RECIPES: Record<PlaceId, Recipe> = {
+const RECIPES: Record<Ground, Recipe> = {
+  // a long road at sundown, and trees on both sides that you could wait in
+  march: { seasons: ['dusk'], line: 99, ground: (k, l) => { l.road = { at: k.between(-6, 6), a: k.between(4, 7), p: k.between(32, 40), q: k.between(0, 6) }; l.hills = [{ x: k.side() * k.between(34, 44), y: k.between(-30, 30), r: 27, h: k.between(3.5, 5.5) }, ...rise(k, -70, 70, 2)]; }, dress: (k) => { for (const s of [-1, 1]) for (const y of [-68, -40, -12, 16, 44, 72]) if (k.r() > 0.22) k.wood(roadX(y) + s * k.between(26, 35), y + k.between(-6, 6), k.between(10, 14), 0.3); else k.grove(roadX(y) + s * k.between(30, 38), y, 7, 3, 0.5); for (const y of [-30, 34]) k.put('torii', roadX(y), y, 0.8, Math.PI / 2); k.rocks(6); } },
   // open ground, a brook you can wade, a wood or two to hide a flank in
   meadow: { seasons: ['spring', 'summer'], ground: (k, l) => { l.stream = brook(k, k.between(6, 16)); l.hills = [{ x: k.between(-16, 16), y: -50, r: 40, h: k.between(2.5, 4) }, ...rise(k, 46, 70, 2)]; }, dress: (k) => { const s = k.side(); k.wood(s * k.between(38, 46), k.between(-14, 0), 13, 0.3); k.wood(-s * k.between(36, 46), k.between(30, 44), 12, 0.3); k.grove(-s * 50, -60, 9, 5, 1, 1.1); k.grove(s * 51, -42, 7, 4, 1, 1.1); k.rocks(9); } },
   // too deep to wade: whoever holds the bridges holds the river
@@ -58,7 +62,7 @@ const RECIPES: Record<PlaceId, Recipe> = {
 const streamAt = (l: Land, x: number) => { const s = l.stream!; return s.at + s.slope * x + s.a * Math.sin(x / s.p + s.q) + s.b * Math.sin(x / s.pb + s.qb); };
 
 /** Makes the map and puts it down. `step`: battles won so far, which is how near the castle stands. `season` if it's already settled. */
-export function place(id: PlaceId, seed: number, step: number, season?: Season): Land {
+export function place(id: Ground, seed: number, step: number, season?: Season): Land {
   const r = rng(seed * 6151 + 17); for (let i = 0; i < 4; i++) r();
   const between = (a: number, b: number) => a + (b - a) * r(), side = () => (r() < 0.5 ? 1 : -1) as 1 | -1, recipe = RECIPES[id], props: Prop[] = [];
   const l: Land = { seed: (seed * 37 + id.length * 11) % 500, season: season ?? recipe.seasons[Math.floor(r() * recipe.seasons.length)], line: recipe.line ?? -20, hills: [], woods: [], wet: [], stream: null, road: { at: between(-5, 8), a: between(5, 10), p: between(26, 36), q: between(0, 6) }, wall: null, holder: 1, gaps: [], props };

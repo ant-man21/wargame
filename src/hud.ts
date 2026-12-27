@@ -8,7 +8,7 @@ import { clamp } from './util.ts';
 
 export const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
 const make = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-export type HudOn = { pick(u: Unit, on: boolean): void; all(): void; none(): void; look(u: Unit): void; skill(k: Kind): void; stop(): void; begin(): void; watch(): void; undo(): void; units(): void };
+export type HudOn = { pick(u: Unit, on: boolean): void; all(): void; none(): void; look(u: Unit): void; skill(k: Kind): void; stop(): void; begin(): void; watch(): void; undo(): void; units(): void; away(): void };
 
 export class Hud {
   id: LookId = 'print';
@@ -50,18 +50,20 @@ export class Hud {
     }
     const a = sim.count(0), b = sim.count(1);
     $('#you').textContent = a.toLocaleString('en'); $('#them').textContent = b.toLocaleString('en'); $('#odds i').style.width = `${(a / (a + b || 1)) * 100}%`;
-    this.buttons(deploy, undo); this.ready();
+    this.raid = sim.goal.kind === 'raid'; this.buttons(deploy, undo); this.ready();
   }
+  private raid = false;
   private buttons(deploy: boolean, undo: boolean): void {
-    const kinds = [...new Set([...this.picked].map((u) => u.kind))], key = `${deploy}${undo}${kinds.join()}${this.picked.size > 0}${this.id}`; if (key === this.shown) return;
+    const kinds = [...new Set([...this.picked].map((u) => u.kind))], raid = this.raid, key = `${raid}${deploy}${undo}${kinds.join()}${this.picked.size > 0}${this.id}`; if (key === this.shown) return;
     this.shown = key; this.acts = []; const row = $('#acts'), many = kinds.length > 2, out: HTMLElement[] = [], button = (cls: string, text: string, go: () => void, label = text) => { const b = make('button', cls, text) as HTMLButtonElement; b.setAttribute('aria-label', label); b.addEventListener('click', go); return b; };
     const drop = () => button('drop', many ? '\u2715' : 'Deselect', () => this.on.none(), 'Deselect');
     // nobody picked: no button here can upset an order
-    if (!this.picked.size) { if (undo) out.push(button('undo', 'Undo', () => this.on.undo(), 'Take back the last order')); if (deploy) { out.push(button('units', 'Units', () => this.on.units(), 'Split or join your units')); if (!undo) out.push(button('all', 'Everyone', () => this.on.all(), 'Pick everyone')); } out.push(deploy ? button('go', 'Begin', () => this.on.begin()) : button('eye', 'Watch', () => this.on.watch(), 'Watch from the field')); }
+    if (!this.picked.size) { if (undo) out.push(button('undo', 'Undo', () => this.on.undo(), 'Take back the last order')); if (deploy && !raid) { out.push(button('units', 'Units', () => this.on.units(), 'Split or join your units')); if (!undo) out.push(button('all', 'Everyone', () => this.on.all(), 'Pick everyone')); } out.push(deploy ? button('go', raid ? 'Wait for them' : 'Begin', () => this.on.begin()) : button('eye', 'Watch', () => this.on.watch(), 'Watch from the field')); if (raid && !deploy) out.push(button('stop', 'Fall back', () => this.on.away(), 'Everybody gets out of there')); }
     else {
       // spears make their wall by themselves when they stand, so they need no button for it
       if (!deploy) for (const k of kinds) if (STATS[k].skill.secs) { const b = button(many ? 'act small' : 'act', '', () => this.on.skill(k), this.camp.skill[k]), pic = document.createElement('canvas'), fill = make('i'); this.icon(pic, k, FACE[this.id].paper); b.append(fill, pic); if (!many) b.append(make('span', '', this.camp.skill[k])); out.push(b); this.acts.push({ k, b, fill }); }
-      if (deploy) out.push(button('go', 'Begin', () => this.on.begin()), drop());
+      if (deploy) out.push(button('go', raid ? 'Wait for them' : 'Begin', () => this.on.begin()), drop());
+      else if (raid) out.push(button('stop', 'Fall back', () => this.on.away(), 'They get out of there'), drop());
       else out.push(button('stop', 'Halt', () => this.on.stop(), 'Halt here'), drop());
     }
     row.replaceChildren(...out);

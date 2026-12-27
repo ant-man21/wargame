@@ -47,7 +47,7 @@ export class Overlay {
 
   draw(s: Seen): void {
     const c = this.c, f = FACE[this.id]; c.setTransform(this.d, 0, 0, this.d, 0, 0); c.clearRect(0, 0, this.w, this.h); c.lineJoin = c.lineCap = 'round';
-    if (s.deploy) this.border(f.ink, f.pick);
+    if (s.deploy && land.line < FIELD.north) this.border(f.ink, f.pick);
     const goal = s.sim.goal; if (!s.watch && (goal.kind === 'take' || goal.kind === 'keep') && s.sim.winner === null) this.aim(goal, s.sim.taken / (goal.kind === 'keep' ? goal.lose : goal.secs), f.ink, goal.kind === 'keep' ? f.you : f.pick, goal.kind === 'keep' ? f.them : f.you);
     // everybody's orders stay on the map, faintly, so you know what you told them
     if (!s.watch) for (const u of s.sim.units) if (u.side === 0 && u.state === 'ok' && u.men.length && !s.picked.has(u)) {
@@ -140,6 +140,7 @@ export class Overlay {
         drawIcon(c, u.kind, l + 4.5, t + 5.5, 15, mark);
       }
       if (u.boards && !gone) { const a = l + FW - 5, b = t + 8; for (const [o, col] of [[1.5, f.ink], [0, '#d2a468']] as const) { c.fillStyle = col; c.fillRect(a - o, b - o, 10 + o * 2, 13 + o * 2); } c.fillStyle = f.ink; c.fillRect(a + 3, b, 0.9, 13); c.fillRect(a + 6.2, b, 0.9, 13); c.fillStyle = colour; c.fillRect(a, b + 3, 10, 3); } // they carry shields
+      if (u.hidden) { const a = l + FW + 2, b = t + 1; c.beginPath(); c.arc(a, b, 8, 0, 7); c.fillStyle = f.ink; c.fill(); c.strokeStyle = f.paper; c.lineWidth = 1.6; c.beginPath(); c.arc(a, b - 3.4, 5, 0.45, 2.7); for (const q of [0.75, 1.57, 2.4]) { c.moveTo(a + Math.cos(q) * 5, b - 3.4 + Math.sin(q) * 5); c.lineTo(a + Math.cos(q) * 7.6, b - 3.4 + Math.sin(q) * 7.6); } c.stroke(); } // an eye that's shut: nobody has seen them
       c.fillStyle = f.ink; c.fillRect(l, t + FH - 5, FW, 5); c.fillStyle = k > 0.5 ? '#9fd86a' : k > 0.25 ? '#f2b632' : '#ff7a5c'; c.fillRect(l + 1, t + FH - 4, Math.round((FW - 2) * k), 3);
       c.restore();
     }
