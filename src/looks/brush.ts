@@ -64,3 +64,12 @@ export class Brush {
   }
   dot(x: number, y: number, r: number, colour: string, line = 0, ry = r): this { return this.shape([[x - r, y], [x, y - ry], [x + r, y], [x, y + ry]], colour, { line }); }
 }
+/** The same drawing in other colours: whoever's on the other side wears what you wear, dyed. */
+export class Dye extends Brush {
+  private to: Record<string, string>;
+  constructor(c: CanvasRenderingContext2D, to: Record<string, string>) { super(c); this.to = to; }
+  private dip(c: string): string { return this.to?.[c] ?? c; }
+  line(p: Poly, wide: number, ink = INK, closed = false): this { return super.line(p, wide, this.dip(ink), closed); }
+  poly(p: Poly, colour: string, how: How = {}): this { return super.poly(p, this.dip(colour), { ...how, mark: how.mark && this.dip(how.mark), fade: how.fade && this.dip(how.fade) }); }
+  crest(x: number, y: number, r: number, colour: string): this { return super.crest(x, y, r, this.dip(colour)); }
+}

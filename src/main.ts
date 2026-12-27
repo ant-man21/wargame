@@ -5,7 +5,7 @@ import antiqueFont from '@fontsource/zen-antique/files/zen-antique-latin-400-nor
 import { BATTLES, battle } from './battles.ts';
 import { Camp, type Page, since as different, tonight, view } from './camp.ts';
 import { JAPAN, LOOKS, type LookId } from './campaign.ts';
-import { Captain } from './captain.ts';
+import { Captain, type Knows } from './captain.ts';
 import { $, Hud } from './hud.ts';
 import { GLLook, STYLES } from './looks/gl.ts';
 import { Fx } from './looks/fx.ts';
@@ -19,11 +19,12 @@ import { drawn, inField, routes } from './orders.ts';
 import { Overlay, type Plan } from './overlay.ts';
 import { Record, called, names } from './record.ts';
 import type { PlaceId } from './places.ts';
-import { type Run, ARMIES, type Squad, answer, begin, field, first, men, mend, next as nextUp, prize, roll, single, stop, won } from './run.ts';
+import { type Run, ARMIES, OFFERS, type Squad, answer, begin, field, first, knows, men, mend, next as nextUp, prize, roll, single, stop, won, wounded } from './run.ts';
 import { STEP, type Sim, type Told, type Unit } from './sim.ts';
 import { story } from './stories.ts';
-import { land } from './land.ts';
+import { type Sky, land } from './land.ts';
 import { listen } from './touch.ts';
+import type { Trick } from './units.ts';
 import { type Pt, clamp, dist, lerp } from './util.ts';
 
 // Pixelify's 2 and 5 look alike when small, so its numbers come from Silkscreen
@@ -42,7 +43,7 @@ const looks: { gl?: GLLook; pixel?: PixelLook } = {};
 /** What you've already done once, so the hints can stop. */
 const did = { line: false, attack: false, watch: false };
 /** The run you're on, kept on this phone between visits. `solo` is a battle by itself, and `go` how often you've tried this one. */
-let run: Run | null = null, solo: { id: PlaceId; seed: number; army: Squad[] } | null = null, go = 0, where: PlaceId = 'meadow';
+let run: Run | null = null, solo: { id: PlaceId; seed: number; army: Squad[]; sky?: Sky; mind?: Knows } | null = null, go = 0, where: PlaceId = 'meadow';
 const SAVED = 'wargame.run';
 const keep = () => { try { if (run) localStorage.setItem(SAVED, JSON.stringify(run)); else localStorage.removeItem(SAVED); } catch { /* private window: it lasts as long as the page does */ } };
 try { run = mend(JSON.parse(localStorage.getItem(SAVED) ?? 'null')); } catch { /* nothing saved, or not one of ours */ }
@@ -109,7 +110,7 @@ function clean(): void { undo = []; fx = new Fx(id === 'yokai' ? 'wisp' : 'petal
 /** Both armies on the field. `same`: the map stays as it is, only your units have changed. */
 function set(same = false): void {
   if (mode === 'fight') { note('left'); notes.save(); }
-  sim = solo ? single(solo.id, solo.seed, size, fair, solo.army, same) : field(run!, go, same); captain = new Captain(sim, 1); clean(); refresh();
+  sim = solo ? single(solo.id, solo.seed, size, fair, solo.army, same, solo.sky, solo.mind) : field(run!, go, same); captain = new Captain(sim, 1, solo ? solo.mind ?? {} : knows(run!)); clean(); refresh();
 }
 function to(next_: Mode): void {
   const was = mode; mode = next_; document.body.dataset.mode = mode; for (const [q, on] of [['#menu', mode === 'menu'], ['#way', mode === 'road'], ['#tale', mode === 'tale'], ['#pick', false], ['#end', false], ['#camp', mode === 'camp'], ['#title', false], ['#paused', paused]] as const) $(q).hidden = !on;
@@ -124,8 +125,8 @@ function to(next_: Mode): void {
   hang();
   if (mode === 'deploy') {
     const b = fought(); map = plain(); watching = true; led = false; document.body.dataset.view = 'watch'; Object.assign(cam, { x: 6, y: land.line - 26, span: H > W ? 40 : 46, tilt: 0 }); goal = null; intro = 3.4;
-    $('#title small').textContent = b.task; $('#title h2').textContent = b.name; $('#title p').textContent = b.brief; $('#title').hidden = false;
-    notes.start({ men: sim.count(0), foes: sim.count(1) + sim.later.reduce((n, m) => n + (m.men ?? 0), 0), place: b.id, goal: b.goal().kind, odds: solo ? (fair ? 'even' : 'outnumbered') : `run, battle ${run!.step + 1}`, seed: solo ? solo.seed : run!.seed, go, army: roll(solo ? solo.army : run!.army), took: solo ? '' : run!.took.join(' '), season: land.season, screen: `${W}x${H}` });
+    $('#title small').textContent = b.task; $('#title h2').textContent = b.name; $('#title p').textContent = land.sky && land.sky !== 'clear' ? `${camp.sky[land.sky].day}: ${camp.sky[land.sky].then}.` : b.brief; $('#title').hidden = false;
+    notes.start({ men: sim.count(0), foes: sim.count(1) + sim.later.reduce((n, m) => n + (m.men ?? 0), 0), place: b.id, goal: b.goal().kind, odds: solo ? (fair ? 'even' : 'outnumbered') : `run, battle ${run!.step + 1}`, seed: solo ? solo.seed : run!.seed, go, army: roll(solo ? solo.army : run!.army), took: solo ? '' : run!.took.join(' '), season: land.season, sky: land.sky ?? 'clear', ...(solo ? {} : { day: run!.day, host: run!.host, knows: Object.entries(knows(run!)).map(([t, k]) => `${t}${k.toFixed(1)}`).join(' '), hurt: wounded(run!) }), screen: `${W}x${H}` });
   }
   if (mode === 'over') { watch(true); led = true; }
   refresh(); tell();
@@ -142,11 +143,11 @@ function finish(): void {
     if (win) {
       const got = prize(run, stop(run)); won(run, sim); go = 0; const last = run.step === run.rows.length;
       if (last) { title = camp.words.end; list.splice(0, list.length, ['Men who saw it', `${men(run)}`], ['Men you lost on the way', String(run.lost)], ['Enemies killed', String(run.killed)], ['It took', `${run.rows.length} battles`]); run = null; again = 'Go in'; other = ''; }
-      else { list.push(['You fought for', got], ['Your army now', `${men(run)} men`]); again = 'Make camp'; other = ''; }
+      else { list.splice(3, 1); list.push(['You fought for', got], ['Your army now', `${men(run)} men`], [`${camp.rival.name} has left`, run.host.toLocaleString('en')]); again = 'Make camp'; other = ''; }
       keep();
     } else { again = 'Fight it again'; other = 'Give up the road'; }
   }
-  $('#end h2').textContent = title; $('#end').dataset.won = String(win); $('#end .why').textContent = win ? (!solo && run ? 'The wounded are back on their feet, others have joined, and the castle is nearer.' : '') : `${b.name} is theirs.`; $('#end .why').hidden = !$('#end .why').textContent;
+  $('#end h2').textContent = title; $('#end').dataset.won = String(win); $('#end .why').textContent = win ? (!solo && run ? `Some of the fallen got up again.${wounded(run) ? ` ${wounded(run)} are hurt, and need a few days.` : ''} The castle is nearer.` : '') : `${b.name} is theirs.`; $('#end .why').hidden = !$('#end .why').textContent;
   row(list); $('#again').textContent = again; $('#change').textContent = other; $('#change').hidden = !other; $('#end').hidden = false; kept();
 }
 function pause(on: boolean): void { if ((mode !== 'fight' && mode !== 'deploy') || (on && intro > 0)) return; if (on !== paused) { note(on ? `pause ${Math.round(fps)}fps` : 'go on'); if (on) notes.save(); }
@@ -275,6 +276,7 @@ const alone = () => { solo = { id: where, seed: dice(), army: first(size, style)
 function turn(p: Page): void { const same = page?.set === p.set && mode === 'tale'; page = p; if (same) tent.tale(p); else to('tale'); }
 /** On the way to camp something may happen. */
 function onward(): void {
+  if (run?.word) { const w = run.word, l = camp.rival.learns[w]; turn({ set: `rival.${w}`, small: 'Meanwhile, at the castle', title: l.title, text: l.text, can: [{ say: 'Go on', go: () => { run!.word = ''; keep(); onward(); } }] }); return; }
   const s = run && story(run.story ?? ''); if (!run || !s) { to('camp'); return; } const r = run;
   turn({ set: s.id, small: 'On the road', title: s.title, text: s.text, can: s.choices.map((c, i) => ({ say: c.say, hint: c.hint, no: !!c.ok && !c.ok(r), go: () => { const was = structuredClone(r), said = answer(r, i); keep(); turn({ set: s.id, title: s.title, text: said, got: different(was, r), can: [{ say: 'Make camp', go: () => to('camp') }] }); } })) });
 }
@@ -315,7 +317,7 @@ function steady(real: number): void {
 let last = performance.now(), count = 0, every = 1, fps = 60, work = 0;
 /** Things worth telling you about, from the last step. */
 function hear(): void {
-  for (const e of sim.events) if (e.t === 'arrive' && e.kind) shout(`${camp.unit[e.kind]} from the ${Math.abs(e.x) > 45 ? (e.x < 0 ? 'west' : 'east') : 'north'}!`); else if (e.t === 'gate') shout('The gate is down!');
+  for (const e of sim.events) if (e.t === 'arrive' && e.kind) shout(`${camp.unit[e.kind]} from the ${Math.abs(e.x) > 45 ? (e.x < 0 ? 'west' : 'east') : 'north'}!`); else if (e.t === 'gate') shout('The gate is down!'); else if (e.t === 'sally') shout('They\u2019re coming out at you!'); else if (e.t === 'back') shout('They\u2019re falling back to the yard!'); else if (e.t === 'burnt') shout(e.side ? 'Their shields have burnt!' : 'Your shields have burnt!');
   sim.events.length = 0;
 }
 function frame(now: number): void {
@@ -343,4 +345,4 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 /** A handle for tests. */
-(window as unknown as { __game: unknown }).__game = { cam, hud, notes, get sim() { return sim; }, get mode() { return mode; }, get plan() { return plan; }, get look() { return look; }, get id() { return id; }, get frames() { return count; }, get rate() { return rate; }, get paused() { return paused; }, get watching() { return watching; }, light() { if (looks.gl) { looks.gl.sharp = 0.35; looks.gl.plain = true; } every = 4; resize(); }, flag: (u: Unit) => over.where(u), /** Holds the camera there. */ aim(x: number, y: number, span: number, tilt: number) { goal = null; led = false; watching = tilt < 0.5; document.body.dataset.view = watching ? 'watch' : 'orders'; Object.assign(cam, { x, y, span, tilt }); }, /** The camp as it would be on any night. */ night(step: number, took: string[] = [], how = 'anvil') { run = begin(5, how); run.path = []; for (run.step = 0; run.step < step; run.step++) run.path.push(run.rows[run.step].indexOf(stop(run))); run.took = took; if (took.length) run.offers = []; to('camp'); }, guests(...ids: string[]) { run!.offers = ids; tent.open(run!); paint(); }, get run() { return run; }, /** Those who came to camp, and where to tap them. */ get visitors() { return painted.spots; }, get intro() { return intro; }, ready, /** Any battle on any map, for a look at it. */ visit(id_: PlaceId, s = 1) { where = id_; solo = { id: id_, seed: s, army: first(size, style) }; set(); to('deploy'); ready(); }, style(v: string) { style = v; }, road() { to('road'); }, /** Any scene: a story by name, or start, won, lost. */ tale(id_: string) { if (id_ === 'start') setOut(); else if (id_ === 'won' || id_ === 'lost') ending(id_ === 'won'); else { run ??= begin(3); run.story = id_; onward(); } }, skip(secs: number) { for (let i = 0; i < secs / STEP; i++) { sim.step(STEP); captain.update(STEP); fx.update(sim, STEP); hear(); } } };
+(window as unknown as { __game: unknown }).__game = { cam, hud, notes, get sim() { return sim; }, get mode() { return mode; }, get plan() { return plan; }, get look() { return look; }, get id() { return id; }, get frames() { return count; }, get rate() { return rate; }, get paused() { return paused; }, get watching() { return watching; }, light() { if (looks.gl) { looks.gl.sharp = 0.35; looks.gl.plain = true; } every = 4; resize(); }, flag: (u: Unit) => over.where(u), /** Holds the camera there. */ aim(x: number, y: number, span: number, tilt: number) { goal = null; led = false; watching = tilt < 0.5; document.body.dataset.view = watching ? 'watch' : 'orders'; Object.assign(cam, { x, y, span, tilt }); }, /** The camp as it would be on any night. */ night(step: number, took: string[] = [], how = 'anvil') { run = begin(5, how); run.path = []; for (run.step = 0; run.step < step; run.step++) run.path.push(run.rows[run.step].indexOf(stop(run))); run.took = took; if (took.length) run.offers = []; to('camp'); }, guests(...ids: string[]) { run!.offers = ids; tent.open(run!); paint(); }, get run() { return run; }, /** Every offer there is. */ everybody: OFFERS.map((o) => o.id), /** Those who came to camp, and where to tap them. */ get visitors() { return painted.spots; }, get intro() { return intro; }, ready, /** Any battle on any map, for a look at it. */ visit(id_: PlaceId, s = 1, sky?: Sky, mind?: Knows) { where = id_; solo = { id: id_, seed: s, army: first(size, style), sky, mind }; set(); to('deploy'); ready(); }, style(v: string) { style = v; }, road() { to('road'); }, /** Changes the run as it stands, then shows the camp. */ fix(change: Partial<Run>) { Object.assign(run!, change); to('camp'); }, /** The scene where he finds out. */ rival(t: Trick) { run ??= begin(3); run.word = t; onward(); }, /** Any scene: a story by name, or start, won, lost. */ tale(id_: string) { if (id_ === 'start') setOut(); else if (id_ === 'won' || id_ === 'lost') ending(id_ === 'won'); else { run ??= begin(3); run.story = id_; onward(); } }, skip(secs: number) { for (let i = 0; i < secs / STEP; i++) { sim.step(STEP); captain.update(STEP); fx.update(sim, STEP); hear(); } } };

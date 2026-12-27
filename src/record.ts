@@ -5,7 +5,7 @@ import type { Sim, Unit } from './sim.ts';
 type Db = { doc(path: string): { set(data: object): Promise<unknown> } };
 declare global { interface Window { claude?: { use?(name: string): Promise<unknown> } } }
 /** Bump it when the controls or the rules change, so battles can be compared. */
-export const VERSION = 7;
+export const VERSION = 8;
 const MOST = 90_000, EVERY = 5; // characters in one battle's notes; seconds of battle between two looks at every unit
 
 export const called = (u: Unit) => `${u.side ? 'foe-' : ''}${u.kind}${u.id}`;

@@ -121,7 +121,7 @@ export class Overlay {
 
   private flags(s: Seen, f: (typeof FACE)[LookId]): void {
     const c = this.c, pixel = this.id === 'pixel', print = this.id === 'print', up = pixel ? 7.5 : 6.2 * (1 - s.cam.tilt * 0.75); this.at.clear();
-    const list = s.sim.units.filter((u) => u.state !== 'gone' && u.men.length).map((u) => ({ u, p: this.p(u.cx, u.cy, up) })).sort((a, b) => a.p[1] - b.p[1]), k0 = s.watch ? 0.8 : 1, top = s.clear[0] + FH + 8;
+    const list = s.sim.units.filter((u) => u.state !== 'gone' && u.men.length && (!u.side || u.seen)).map((u) => ({ u, p: this.p(u.cx, u.cy, up) })).sort((a, b) => a.p[1] - b.p[1]), k0 = s.watch ? 0.8 : 1, top = s.clear[0] + FH + 8;
     for (const { u, p: [ux, uy] } of list) {
       // enemies outside the picture keep a flag at its edge, so you can still send somebody at them
       const pin = !s.watch && u.side === 1 && u.state === 'ok' && (uy < top || ((ux < 14 || ux > this.w - 14) && u.near < 60)), x = pin ? clamp(ux, 18, this.w - 18) : ux, y = pin ? clamp(uy, top, this.h - s.clear[1]) : uy;
@@ -139,6 +139,7 @@ export class Overlay {
         if (print && !gone) { c.fillStyle = colour; c.fillRect(l + 0.8, t + 0.8, FW - 1.6, 3.4); }
         drawIcon(c, u.kind, l + 4.5, t + 5.5, 15, mark);
       }
+      if (u.boards && !gone) { const a = l + FW - 5, b = t + 8; for (const [o, col] of [[1.5, f.ink], [0, '#d2a468']] as const) { c.fillStyle = col; c.fillRect(a - o, b - o, 10 + o * 2, 13 + o * 2); } c.fillStyle = f.ink; c.fillRect(a + 3, b, 0.9, 13); c.fillRect(a + 6.2, b, 0.9, 13); c.fillStyle = colour; c.fillRect(a, b + 3, 10, 3); } // they carry shields
       c.fillStyle = f.ink; c.fillRect(l, t + FH - 5, FW, 5); c.fillStyle = k > 0.5 ? '#9fd86a' : k > 0.25 ? '#f2b632' : '#ff7a5c'; c.fillRect(l + 1, t + FH - 4, Math.round((FW - 2) * k), 3);
       c.restore();
     }

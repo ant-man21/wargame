@@ -8,7 +8,11 @@ A war game for your phone. You command 500 to 1,000 soldiers with your fingers, 
 - **Arrows, then swords:** yumi samurai shoot until it's time to draw.
 - **The walking wall:** naginatas in heavy armour, whose wall stays up while they walk.
 
-The castle starts far off and gets closer with every win. The road splits on the way, and you choose where to fight and what for: attack a village, a stockade or a mountain pass, defend a hill, two bridges, a shrine or your own fort, live through an ambush, or hunt down their general. The maps are made up fresh each time. The men you lose stay lost, though most of the wounded come back.
+The castle starts far off and gets closer with every win. The road splits on the way, and you choose where to fight and what for: attack a village, a stockade or a mountain pass, defend a hill, two bridges, a shrine or your own fort, live through an ambush, or hunt down their general. The maps are made up fresh each time. The men you lose stay lost, though the wounded come back in a few days.
+
+**Lord Karasu holds the castle, and he learns.** Win with arrows and his men start carrying shields. Win with cavalry and they pick up spears. He tells you so in a scene of his own, and the only way round it is to fight differently for a while. He has 2,400 men in the valley: whoever you kill is gone, and whoever gets away is waiting for you at the castle. You can rest a day to let your wounded recover or the rain pass, but he uses the day too.
+
+In **rain** guns are slow, arrows fall short and nothing burns. In **fog** you only see what's near your own men.
 
 Things happen on the road: a burning village, a captured captain, a white fox. You decide what to do, and some of it comes back later. Then you make camp. Three people come to the fire with an offer, such as farmers with spears, traders with guns or a healer, and you can take one. You also decide how your men are split: 300 spears can be one big block, three units, or anything between, up to nine units in all.
 

@@ -1,5 +1,5 @@
 // The three looks with depth share one WebGL renderer: a style is a set of colours and whether it's inked.
-import { FIELD, GLSL_LAND, type Land, type PropKind, type Season, ground, height, land } from '../land.ts';
+import { FIELD, GLSL_LAND, type Land, type PropKind, type Season, type Sky, ground, height, land } from '../land.ts';
 import { STATS, type Kind } from '../units.ts';
 import { STEP, type Sim } from '../sim.ts';
 import type { Fx, Puff } from './fx.ts';
@@ -25,7 +25,7 @@ precision highp float;
 uniform mat4 uVP; uniform vec3 uEye; uniform float uTime;
 `;
 const FS_LIGHT = `
-uniform vec3 uSun,uSunCol,uShade,uFog,uInkCol; uniform vec2 uFogAt,uRes; uniform float uInk,uNight; uniform vec4 uLamp[12]; uniform vec3 uLampCol[2],uFire[5];
+uniform vec3 uSun,uSunCol,uShade,uFog,uInkCol; uniform vec2 uFogAt,uRes; uniform float uInk,uNight,uMist; uniform vec4 uLamp[12]; uniform vec3 uLampCol[2],uFire[5];
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 lamps(vec2 p){vec3 s=vec3(0);for(int i=0;i<12;i++){vec4 l=uLamp[i];float d=length(p-l.xy);s+=uLampCol[int(l.w)]*exp(-d*d/(l.z*l.z));}return s*uNight;}
@@ -37,6 +37,8 @@ vec3 lit(vec3 c,vec3 n,vec2 p,float glow){
   else{float k=smoothstep(-.35,.95,l);c=c*(mix(uShade,uSunCol,k)+lamps(p)*(.75+.35*n.y));}
   return c;
 }
+// in fog you only see what's near your own men: the rest goes to paper, in steps, as a printer would do it
+vec3 murk(vec3 c,vec2 p){if(uMist<.5)return c;float d=1e3;for(int i=0;i<12;i++){vec4 l=uLamp[i];if(l.z<=0.)break;d=min(d,length(p-l.xy));}float k=smoothstep(30.,54.,d+(vn(p*.07)-.5)*18.);if(uInk>.5)k=floor(k*3.+.5)/3.;return mix(c,uFog,k*.93);}
 vec3 finish(vec3 c,float dist,vec2 fc){
   float f=smoothstep(uFogAt.x,uFogAt.y,dist);
   c=mix(c,uFog,f*(uInk>.5?.82:.9));
@@ -108,11 +110,11 @@ ${FS_LIGHT}
 void main(){
   if(uPass==2){o=uShadowCol;return;}
   float d=distance(uEye,vW)*uHaze;
-  if(uPass==1){o=vec4(finish(uInkCol,d,gl_FragCoord.xy),1.);return;}
+  vec2 at=vec2(vW.x,-vW.z); if(uPass==1){o=vec4(finish(murk(uInkCol,at),d,gl_FragCoord.xy),1.);return;}
   vec3 n=normalize(vN),c=vGlow>.5?vC*(1.+.5*uNight):lit(vC,n,vec2(vW.x,-vW.z),0.);
   if(uInk<.5){vec3 v=normalize(uEye-vW);c+=uSunCol*vC*pow(1.-max(0.,dot(n,v)),3.)*.35;}
-  if(d>620.){vec3 m=finish(c,0.,gl_FragCoord.xy),b=finish(uFog,0.,gl_FragCoord.xy);o=vec4(mix(mix(m,b,uInk>.5?.12:.35),b,smoothstep(46.,2.,vW.y)),1.);return;}
-  o=vec4(finish(c,d,gl_FragCoord.xy),1.);
+  if(d>620.){vec3 m=finish(c,0.,gl_FragCoord.xy),b=finish(uFog,0.,gl_FragCoord.xy);if(uMist>.5)m=mix(m,b,.72);o=vec4(mix(mix(m,b,uInk>.5?.12:.35),b,smoothstep(46.,2.,vW.y)),1.);return;}
+  o=vec4(finish(murk(c,at),d,gl_FragCoord.xy),1.);
 }`;
 
 const LAND_VS = `${VS_COMMON}
@@ -152,7 +154,7 @@ void main(){
     if(wet>0.){float w=vn(vec2(p.x*.7-uTime*1.3,p.y*2.))*.6+vn(vec2(p.x*1.6-uTime*2.,p.y*3.4))*.4;vec3 q=mix(uG[5],uG[6],smoothstep(.55,.82,w)*.8+.25*smoothstep(1.2,3.2,sd));q=q*(uNight>.5?1.:1.)+lamps(p)*.25*(.4+w);c=mix(c,q,wet);}
     if(uNight>.5){float m=vn(p*.05+vec2(uTime*.06,0.))*vn(p*.11-vec2(uTime*.04,0.));c=mix(c,uFog*1.5,smoothstep(.2,.55,m)*.5);}
   }
-  o=vec4(finish(c,d,gl_FragCoord.xy),1.);
+  o=vec4(finish(murk(c,p),d,gl_FragCoord.xy),1.);
 }`;
 
 const SKY_VS = `#version 300 es
@@ -216,6 +218,14 @@ const STICK_FS = `#version 300 es
 precision highp float; in float vT; flat in float vF; out vec4 o; uniform vec3 uInkCol; uniform float uInk,uNight;
 void main(){vec3 c=uInk>.5?uInkCol:mix(vec3(.93,.9,.82),vec3(.35,.25,.18),smoothstep(.2,.35,vT));if(uNight>.5)c*=.75;if(vF>.5)c=mix(vec3(1.,.4,.1),vec3(1.,.9,.5),vT);o=vec4(c,1.);}`;
 
+/** Rain, the way Hiroshige cut it: thin dark lines over everything, falling in two directions. */
+const RAIN_VS = `#version 300 es
+layout(location=0) in vec2 aP; uniform float uTime,uAsp,uWidth;
+void main(){float i=float(gl_InstanceID),a=fract(sin(i*12.9898)*43758.5453),b=fract(sin(i*78.233)*12543.123),k=uTime*(1.5+b)+a*7.,l=.07+.11*b;vec2 d=vec2(mod(i,2.)<.5?-.11:-.19,-1.);
+vec2 p=vec2(fract(a*13.7+floor(k)*.377)*(2.5*uAsp)-1.15*uAsp,1.5-fract(k)*3.)+d*l*aP.y+vec2(aP.x*uWidth*(.6+b),0.);gl_Position=vec4(p.x/uAsp,p.y,0.,1.);}`;
+const RAIN_FS = `#version 300 es
+precision mediump float; out vec4 o; uniform vec4 uCol; void main(){o=uCol;}`;
+
 const rgb = (h: string): [number, number, number] => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 type Prog = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
 type Shape = { vao: WebGLVertexArrayObject; n: number; buf?: WebGLBuffer };
@@ -230,7 +240,7 @@ export class GLLook implements Look {
   /** Change this and the next picture is in that style. */
   st: Style;
   private g: WebGL2RenderingContext;
-  private man: Prog; private land: Prog; private sky: Prog; private cloud: Prog; private puff: Prog; private stick: Prog;
+  private man: Prog; private land: Prog; private sky: Prog; private cloud: Prog; private puff: Prog; private stick: Prog; private rain: Prog; private boards: Batch;
   /** Who fills the ranks on your side and on theirs. */
   cast: [Cast, Cast] = ['samurai', 'samurai'];
   /** Picture points for each point on the page: less is faster. */
@@ -254,7 +264,7 @@ export class GLLook implements Look {
       const seen = new Map<string, WebGLUniformLocation | null>();
       return { p, u: (n) => { if (!seen.has(n)) seen.set(n, g.getUniformLocation(p, n)); return seen.get(n)!; } };
     };
-    this.man = prog(MAN_VS, MAN_FS); this.land = prog(LAND_VS, LAND_FS); this.sky = prog(SKY_VS, SKY_FS); this.cloud = prog(CLOUD_VS, CLOUD_FS); this.puff = prog(PUFF_VS, PUFF_FS); this.stick = prog(STICK_VS, STICK_FS);
+    this.man = prog(MAN_VS, MAN_FS); this.land = prog(LAND_VS, LAND_FS); this.sky = prog(SKY_VS, SKY_FS); this.cloud = prog(CLOUD_VS, CLOUD_FS); this.puff = prog(PUFF_VS, PUFF_FS); this.stick = prog(STICK_VS, STICK_FS); this.rain = prog(RAIN_VS, RAIN_FS); this.boards = this.batch(thing('board'), null, 256);
     this.quad = this.buffer(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
     this.skyVao = g.createVertexArray()!; g.bindVertexArray(this.skyVao); g.bindBuffer(g.ARRAY_BUFFER, this.quad); this.attr(0, 2, 8, 0);
     this.cloudVao = g.createVertexArray()!; g.bindVertexArray(this.cloudVao); g.bindBuffer(g.ARRAY_BUFFER, this.quad); this.attr(0, 2, 8, 0); this.cloudBuf = this.buffer(new Float32Array(8)); this.attr(1, 4, 32, 0, 1); this.attr(2, 4, 32, 16, 1);
@@ -264,7 +274,7 @@ export class GLLook implements Look {
   }
   /** Draws up the land that was last laid down: its ground, everything that stands on it, and its season. */
   private place(): void {
-    const g = this.g, l = this.laid = land; this.styled = this.st; this.tone = this.st.ink ? { ...this.st, ...SEASONS[l.season] } : this.st;
+    const g = this.g, l = this.laid = land; this.styled = this.st; this.tone = weather(this.st.ink ? { ...this.st, ...SEASONS[l.season] } : this.st, l.sky ?? 'clear');
     for (const { b } of this.props) { g.deleteVertexArray(b.near.vao); g.deleteBuffer(b.near.buf!); g.deleteBuffer(b.buf); }
     const groups = new Map<PropKind, number[]>();
     for (const p of l.props) { const q = groups.get(p.kind) ?? []; q.push(p.x, p.y, p.h ?? ground(p.x, p.y), p.f, 0, 0, 0, 0, 0, p.side ?? 0, p.v, p.s, 0, 0, 0, 0); groups.set(p.kind, q); }
@@ -301,9 +311,9 @@ export class GLLook implements Look {
   private crowd(kind: Kind, side: number, room: number): Batch {
     const cast = this.cast[side], key = kind + cast; let b = this.men.get(key);
     if (!b) this.men.set(key, (b = { ...this.batch(soldier(kind, cast), soldier(kind, cast, true), 256), kind }));
-    if ((b.count + room) * F > b.data.length) { const more = new Float32Array((b.count + room) * F * 2); more.set(b.data); b.data = more; }
-    return b;
+    this.room(b, room); return b;
   }
+  private room(b: Batch, n: number): void { if ((b.count + n) * F > b.data.length) { const more = new Float32Array((b.count + n) * F * 2); more.set(b.data); b.data = more; } }
   resize(w: number, h: number, dpr: number): void { this.w = w; this.h = h; const d = Math.min(dpr, this.sharp); this.canvas.width = Math.round(w * d); this.canvas.height = Math.round(h * d); }
 
   /** Closer means lower: near the men you see the horizon, far out you see the plan. */
@@ -346,7 +356,8 @@ export class GLLook implements Look {
     g.uniform2f(u('uRes'), this.canvas.width, this.canvas.height); g.uniform1f(u('uInk'), s.ink ? 1 : 0); g.uniform1f(u('uNight'), s.night ? 1 : 0); g.uniform3fv(u('uInkCol'), rgb('#2b2433'));
     const w = land.stream, r = land.road; g.uniform1f(u('uWide'), w ? w.w : 0); g.uniform2f(u('uOff'), land.seed * 0.73, land.seed * 0.31); g.uniform4f(u('uRo'), r.at, r.a, r.p, r.q); if (w) { g.uniform4f(u('uSa'), w.at, w.slope, w.a, w.p); g.uniform4f(u('uSb'), w.q, w.b, w.pb, w.qb); }
     g.uniform3fv(u('uFire'), this.fires.flatMap(([x, y], i) => [x, y, 7.6 + 0.16 * Math.sin(time * 11 + i) + 0.12 * Math.sin(time * 17.3 + i * 2)]).concat([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 15));
-    if (s.night) { g.uniform4fv(u('uLamp'), this.lamps); g.uniform3fv(u('uLampCol'), [1.5, 0.8, 0.32, 0.14, 0.75, 1.0]); }
+    g.uniform1f(u('uMist'), land.sky === 'fog' ? 1 : 0); if (s.night || land.sky === 'fog') g.uniform4fv(u('uLamp'), this.lamps);
+    if (s.night) { g.uniform3fv(u('uLampCol'), [1.5, 0.8, 0.32, 0.14, 0.75, 1.0]); }
   }
   private fires: [number, number][] = []; private lamps = new Float32Array(48); private tilt = 0;
 
@@ -356,18 +367,21 @@ export class GLLook implements Look {
     const px = this.look(cam); // metres per CSS pixel
     if (s.night) { this.lamps.fill(0); sim.units.filter((u) => u.state !== 'gone' && u.men.length).slice(0, 10).forEach((u, i) => this.lamps.set([u.cx, u.cy, u.side ? 13 : 12, u.side], i * 4)); this.lamps.set([-30, -47, 9, 0, 31, -47, 9, 0], 40); for (let i = 0; i < 12; i++) if (!this.lamps[i * 4 + 2]) this.lamps.set([9999, 9999, 1, 0], i * 4); }
 
+    if (land.sky === 'fog' && !s.night) { this.lamps.fill(0); sim.units.filter((u) => !u.side && u.state !== 'gone' && u.men.length).slice(0, 12).forEach((u, i) => this.lamps.set([u.cx, u.cy, 1, 0], i * 4)); }
+
     // ---- who stands where. Nobody right in front of the eye: they'd hide the fight
     const clear = Math.max(11, this.away * 0.36) ** 2;
-    for (const b of this.men.values()) b.count = 0;
+    for (const b of this.men.values()) b.count = 0; this.boards.count = 0;
     const put = (b: Batch, ...v: number[]) => { const o = b.count++ * F; for (let i = 0; i < F; i++) b.data[o + i] = v[i]; };
-    for (const u of sim.units) if (u.state !== 'gone') { const own = this.crowd(u.kind, u.side, u.men.length); for (const m of u.men) {
+    for (const u of sim.units) if (u.state !== 'gone' && (!u.side || u.seen)) { const own = this.crowd(u.kind, u.side, u.men.length); if (u.boards) this.room(this.boards, u.men.length); for (const m of u.men) {
       const hand = holds(m), b = hand === u.kind ? own : this.crowd(hand, u.side, u.men.length);
       const p = pose(m, sim, time, dt, part), x = m.px + (m.x - m.px) * part, y = m.py + (m.y - m.py) * part, h = height(x, y);
       if (!this.seen(x, y, h, 6) || (x - this.eye[0]) ** 2 + (y + this.eye[2]) ** 2 + (this.eye[1] - h - 3) ** 2 < clear) continue;
       put(b, x, y, h, m.f, p.walk, p.stride, p.level, p.hit, 0, m.guest ? 2 : u.side, hash(m.id), 1 + (hash(m.id, 3) - 0.5) * 0.1, p.lean, p.twist, p.kneel, p.cheer);
+      if (u.boards && hash(m.id, 6) < u.boards + 0.06) put(this.boards, x, y, h, m.f, 0, 0, 0, 0, 0, u.side, hash(m.id), 1, 0, 0, 0, 0);
     } }
     for (const f of sim.fallen) if (this.seen(f.x, f.y, height(f.x, f.y), 5)) { const seed = hash(f.id), t = sim.time - f.t + part * STEP, q = t < 1.2 ? falling(t, seed) : { down: 1, knees: 0 }; put(this.crowd(f.kind, f.side, 1), f.x, f.y, height(f.x, f.y), f.f, 0, 0, f.kind === 'spear' ? 1 : 0.2, 0, Math.max(0.02, q.down), f.side, seed, 1, 0.12, 0, q.knees, 0); }
-    for (const b of this.men.values()) if (b.count) { g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferData(g.ARRAY_BUFFER, b.data.subarray(0, b.count * F), g.DYNAMIC_DRAW); }
+    for (const b of [...this.men.values(), this.boards]) if (b.count) { g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferData(g.ARRAY_BUFFER, b.data.subarray(0, b.count * F), g.DYNAMIC_DRAW); }
     // only the scenery that's in the picture
     for (const { b, k, all } of this.props) { b.count = 0; const r = BIG[k] ?? 9; for (let i = 0; i < all.length; i += F) if (r > 90 || this.seen(all[i], all[i + 1], all[i + 2], r * all[i + 11])) { if (k === 'door') { const q = sim.gaps.find((o) => Math.abs(o.x - all[i]) < 1); if (q && (q.hp <= 0 || sim.time - (q.ajar ?? -9) < 1.2)) continue; } b.data.set(all.subarray(i, i + F), b.count++ * F); } if (b.count) { g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferData(g.ARRAY_BUFFER, b.data.subarray(0, b.count * F), g.DYNAMIC_DRAW); } }
     const small = this.plain || cam.span > lerp(34, 60, cam.tilt);
@@ -389,6 +403,7 @@ export class GLLook implements Look {
         g.bindVertexArray(q.vao); g.drawArraysInstanced(g.TRIANGLES, 0, q.n, b.count);
       }
       g.uniform3f(M('uBody'), 0, 0, 0);
+      if (this.boards.count) { g.uniform4f(M('uMove'), 0, 0, 0, 1); g.bindVertexArray(this.boards.near.vao); g.drawArraysInstanced(g.TRIANGLES, 0, this.boards.near.n, this.boards.count); }
       g.uniform1f(M('uScale'), 1);
       for (const { b, k } of this.props) if (b.count && !(shade && (k === 'castle' || k === 'fuji' || k === 'ridge' || k === 'paddy'))) { g.uniform1f(M('uHaze'), k === 'castle' ? clamp(1.3 - b.data[11] * 0.6, 0.55, 1) : 1); g.uniform4f(M('uMove'), 0, 0, 0, 1); g.bindVertexArray(b.near.vao); g.drawArraysInstanced(g.TRIANGLES, 0, b.near.n, b.count); }
     };
@@ -402,19 +417,26 @@ export class GLLook implements Look {
     // ---- sky, after everything solid: only what shows of it is worked out, and from above that's none
     this.common(this.sky, time); const S = this.sky.u, asp = this.w / this.h;
     g.uniform3fv(S('uSkyA'), rgb(s.sky[0])); g.uniform3fv(S('uSkyB'), rgb(s.sky[1])); g.uniform4f(S('uHor'), this.hor, Math.max(0.25, 1 - this.hor), 0, 0); g.uniform1f(S('uAsp'), asp);
-    g.uniform2f(S('uDisc'), 0.55, Math.min(0.72, this.hor + (s.ink ? 0.24 : 0.34))); g.uniform1f(S('uDiscR'), s.ink ? 0.13 : 0.07); g.uniform3fv(S('uDiscCol'), rgb(s.ink ? '#d8432e' : s.night ? '#f4f0d8' : '#fff4cf'));
+    g.uniform2f(S('uDisc'), 0.55, Math.min(0.72, this.hor + (s.ink ? 0.24 : 0.34))); g.uniform1f(S('uDiscR'), s.ink ? 0.13 : 0.07); g.uniform3fv(S('uDiscCol'), rgb(land.sky === 'fog' ? '#f3d3ba' : s.ink ? '#d8432e' : s.night ? '#f4f0d8' : '#fff4cf'));
     g.depthMask(false); g.bindVertexArray(this.skyVao); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.depthMask(true);
     // ---- arrows in the air
     const a: number[] = [];
     for (const q of sim.shots) { const k = q.t / q.T, up = 4 * k * (1 - k) * q.T * q.T * 2.6, vx = (q.x1 - q.x0) / q.T, vy = (q.y1 - q.y0) / q.T, vh = (q.h1 - q.h0) / q.T + 4 * (1 - 2 * k) * q.T * 2.6, l = Math.hypot(vx, vy, vh) || 1; a.push(q.x0 + (q.x1 - q.x0) * k, q.y0 + (q.y1 - q.y0) * k, q.h0 + (q.h1 - q.h0) * k + up, vx / l, vy / l, vh / l, q.fire ? 1 : 0); }
     if (a.length) { this.common(this.stick, time); g.uniform1f(this.stick.u('uPx'), px); g.bindVertexArray(this.stickVao); g.bindBuffer(g.ARRAY_BUFFER, this.stickBuf); g.bufferData(g.ARRAY_BUFFER, new Float32Array(a), g.DYNAMIC_DRAW); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, a.length / 7); }
-    if (s.ink) { this.common(this.cloud, time); g.uniform3fv(this.cloud.u('uCloud'), rgb('#f3dfae')); g.uniform1f(this.cloud.u('uTilt'), cam.tilt); g.bindVertexArray(this.cloudVao); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, this.clouds); }
+    if (s.ink) { this.common(this.cloud, time); g.uniform3fv(this.cloud.u('uCloud'), rgb(land.sky === 'rain' ? '#98a0a4' : land.sky === 'fog' ? '#f6f1e4' : '#f3dfae')); g.uniform1f(this.cloud.u('uTilt'), cam.tilt); g.bindVertexArray(this.cloudVao); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, this.clouds); }
     // ---- smoke, far to near
     const p: number[] = [];
     for (const q of [...fx.puffs].sort((m, n) => n.y - m.y)) p.push(q.x, q.y, q.h, q.size * (q.kind === 'smoke' ? 1.15 * (s.ink ? lerp(0.5, 1, smooth(18, 60, cam.span)) * lerp(1, 0.62, cam.tilt) : 1) : 1), PUFFS.indexOf(q.kind), q.t / q.T, q.seed, q.kind === 'slash' ? Math.atan2(q.vy, q.vx) + (q.seed - 0.5) * 1.6 : 0);
     if (p.length) { this.common(this.puff, time); const U = this.puff.u; g.uniform3fv(U('uR'), this.right); g.uniform3fv(U('uU'), this.up); g.uniform3fv(U('uSmoke'), rgb(s.ink ? '#fbf3e0' : '#f2ece2')); g.uniform3fv(U('uPetal'), rgb(s.petal ?? '#f2a8b2')); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false); g.bindVertexArray(this.puffVao); g.bindBuffer(g.ARRAY_BUFFER, this.puffBuf); g.bufferData(g.ARRAY_BUFFER, new Float32Array(p), g.DYNAMIC_DRAW); g.uniform1f(U('uLine'), Math.max(0.05, px * 1.1)); for (const only of s.ink ? [1, 0] : [0]) { g.uniform1f(U('uOnly'), only); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, p.length / 8); } g.depthMask(true); g.disable(g.BLEND); }
+    if (land.sky === 'rain') { const R = this.rain; g.useProgram(R.p); g.uniform1f(R.u('uTime'), time); g.uniform1f(R.u('uAsp'), asp); g.uniform1f(R.u('uWidth'), 1.3 / this.h); g.uniform4fv(R.u('uCol'), [...rgb(s.ink ? '#2b2433' : '#dfe8f4'), s.ink ? 0.42 : 0.3]); g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.DEPTH_TEST); g.bindVertexArray(this.skyVao); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, 150); g.enable(g.DEPTH_TEST); g.disable(g.BLEND); }
     g.bindVertexArray(null);
   }
+}
+/** The same print on a wet day, or a white one. */
+function weather(s: Style, sky: Sky): Style {
+  if (sky === 'clear') return s;
+  const mix = (a: string, b: string, k: number) => { const p = rgb(a), q = rgb(b); return `#${p.map((v, i) => Math.round((v + (q[i] - v) * k) * 255).toString(16).padStart(2, '0')).join('')}`; }, wet = sky === 'rain', to = s.night ? '#26304a' : wet ? '#74828c' : '#e9e4d6';
+  return { ...s, ground: s.ground.map((c) => mix(c, to, wet ? 0.3 : 0.2)) as Style['ground'], sky: s.night ? s.sky : wet ? ['#46525e', '#b4b8b0'] : ['#cfcdc2', '#efe9da'], fog: s.night ? s.fog : wet ? '#b1b6b0' : '#ebe6d8', fogAt: wet ? [s.fogAt[0] * 0.7, s.fogAt[1] * 0.75] : [s.fogAt[0] * 0.5, s.fogAt[1] * 0.6], shade: mix(s.shade, '#8a90a0', wet ? 0.5 : 0.1), dark: s.dark * (wet ? 0.7 : 0.5) };
 }
 /** How each weapon moves: tilt when lowered, tilt in a blow, thrust in a blow, share of men with a flag. */
 const MOVES: Record<Kind, [number, number, number, number]> = {

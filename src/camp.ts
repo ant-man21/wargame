@@ -6,16 +6,16 @@ import type { Season } from './land.ts';
 import { type Scene, type Tonight, portrait } from './looks/scene.ts';
 import { type View, prizeIcon } from './looks/vista.ts';
 import { battle } from './battles.ts';
-import { type Army, LEAST, MOST, ORDER, PRIZES, type Run, ARMIES, choose, divide, men, next, offer, prize, shift, stop, take, ways } from './run.ts';
+import { type Army, LEAST, MOST, ORDER, PRIZES, type Run, ARMIES, RAISE, choose, divide, knows, men, next, offer, prize, shift, stop, take, wait, ways, wounded } from './run.ts';
 import type { Sim } from './sim.ts';
-import type { Kind } from './units.ts';
+import type { Kind, Trick } from './units.ts';
 import { clamp } from './util.ts';
 
 const make = <T extends HTMLElement>(tag: string, cls = '', text = '') => { const e = document.createElement(tag) as T; if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const icon = (k: Kind, colour: string) => { const c = make<HTMLCanvasElement>('canvas'); c.width = c.height = 72; drawIcon(c.getContext('2d')!, k, 7, 7, 58, colour); return c; };
 
 /** Who the painter should put in camp tonight. */
-export const tonight = (run: Run, season: Season): Tonight => ({ seed: run.seed, step: run.step, men: men(run), kinds: (['spear', 'guard', 'bow', 'ranger', 'sword', 'gun'] as const).filter((k) => men(run, k)), captain: men(run, 'general') > 0, horses: men(run, 'horse') > 0, guests: run.offers, joined: run.offers.length ? null : run.took[run.took.length - 1] ?? null, season });
+export const tonight = (run: Run, season: Season): Tonight => ({ seed: run.seed, step: run.step, men: men(run), kinds: (['spear', 'guard', 'bow', 'ranger', 'sword', 'gun'] as const).filter((k) => men(run, k)), captain: men(run, 'general') > 0, horses: men(run, 'horse') > 0, guests: run.offers, joined: run.offers.length ? null : run.took[run.took.length - 1] ?? null, season, sky: run.sky });
 
 /** What you can see from the fork, for the painter: the ways on, and what's behind them. */
 export const view = (run: Run, season: Season): View => ({ night: tonight(run, season), near: run.rows[run.step].map((s) => s.id), beyond: (run.rows[run.step + 1] ?? []).map((s) => s.id).filter((id) => id !== 'castle'), pick: run.rows[run.step].indexOf(stop(run)) });
@@ -28,6 +28,7 @@ export function since(a: Run, b: Run): NonNullable<Page['got']> {
   const out: NonNullable<Page['got']> = ORDER.flatMap((k) => { const d = men(b, k) - men(a, k); return d ? [{ kind: k, text: `${d > 0 ? '+' : '\u2212'}${Math.abs(d)}`, up: d > 0 }] : []; }), g = (b.grade.spear ?? 1) - (a.grade.spear ?? 1), e = b.edge / a.edge;
   if (g) out.push({ text: g > 0 ? 'Everybody fights better' : 'Everybody fights worse', up: g > 0 });
   if (Math.abs(e - 1) > 0.01) out.push({ text: `${Math.round(Math.abs(1 - e) * 100)}% ${e < 1 ? 'fewer' : 'more'} of them next time`, up: e < 1 });
+  if (b.host !== a.host) out.push({ text: b.host > a.host ? `He finds ${b.host - a.host} more men` : `${a.host - b.host} fewer men for him`, up: b.host < a.host });
   if (b.marks.length > a.marks.length) out.push({ text: 'Somebody will remember this', up: true }); return out;
 }
 
@@ -40,6 +41,7 @@ export class Camp {
     $('#march').addEventListener('click', () => { if (this.run.offers.length) { this.marching = true; this.offers(); } else on.road(); });
     $('#back2').addEventListener('click', () => on.back()); $('#go2').addEventListener('click', () => on.march());
     $('#leave').addEventListener('click', () => on.leave());
+    $('#rest').addEventListener('click', () => { const r = this.run, was = men(r), more = r.host; wait(r); const up = men(r) - was; r.news = `A day goes by. ${up ? `${up} of the wounded are up, and he` : 'He'} has ${r.host - more} more men.`; on.took(r); });
     $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) this.close(); });
   }
   /** Everything it says, from how the run stands. */
@@ -49,12 +51,14 @@ export class Camp {
     $('#road').setAttribute('aria-label', `${run.step} of ${n} battles won`);
     $('#news').textContent = run.news || (run.step ? '' : 'The castle is a long way off yet.'); $('#news').hidden = !$('#news').textContent;
     $('#who').hidden = !run.offers.length; $('#who').textContent = 'Three offers'; $('#mine').textContent = `Your ${men(run)} men`;
-    const many = ways(run).length; $('#next small').textContent = left ? `${left} more, then the castle` : 'The last battle'; $('#next h2').textContent = left ? (many > 1 ? 'The road forks' : 'The road goes on') : 'The castle'; $('#next p').textContent = left ? (many > 1 ? 'Look up the valley, and choose your way.' : 'There\u2019s only one way to go from here.') : 'There it is. Nobody\u2019s going round it.';
+    const many = ways(run).length; $('#next small').textContent = left ? `${left} more, then the castle` : 'The last battle'; $('#next h2').textContent = left ? (many > 1 ? 'The road forks' : 'The road goes on') : 'The castle'; 
+    const w = run.sky === 'clear' ? '' : `${this.camp.sky[run.sky].day} tomorrow: ${this.camp.sky[run.sky].then}. `, hurt = wounded(run); $('#next p').textContent = `${w}${this.camp.rival.name} has ${run.host.toLocaleString('en')} men left.`;
+    const b = $<HTMLButtonElement>('#rest'); b.hidden = !run.step; b.replaceChildren('Rest a day', make('small', '', `${hurt ? `${hurt} wounded. ` : ''}+${RAISE} for him`));
   }
   /** The card on the map: what's there, who's there, and what it brings. `sim`: both armies, already on the field. */
   way(run: Run, sim: Sim): void {
     this.run = run; const s = stop(run), b = next(run), have = new Map<Kind, number>(); for (const u of sim.units) if (u.side) have.set(u.kind, (have.get(u.kind) ?? 0) + u.total); for (const m of sim.later) have.set(m.kind, (have.get(m.kind) ?? 0) + (m.men ?? 0));
-    $('#way small').textContent = `${DAY[b.way]}${s.hard ? ', and more of them than usual' : ''}`; $('#way h2').textContent = b.name; $('#way p').textContent = b.brief;
+    $('#way small').textContent = `${DAY[b.way]}${run.sky === 'clear' ? '' : ` in the ${run.sky}`}${s.hard ? ', and more of them than usual' : ''}`; const k = Object.keys(knows(run)) as Trick[]; $('#knows').hidden = !k.length; $('#knows').replaceChildren(...k.map((t) => make('span', '', this.camp.rival.learns[t].card))); $('#way h2').textContent = b.name; $('#way p').textContent = b.brief;
     $('#foes').replaceChildren(...ORDER.filter((k) => have.get(k)).map((k) => { const e = make('span', '', String(have.get(k))); e.prepend(icon(k, '#b4351f')); e.title = this.camp.unit[k]; return e; })); $('#foes').setAttribute('aria-label', `Your scouts saw: ${[...have].map(([k, n]) => `${n} ${this.camp.unit[k]}`).join(', ')}`);
     const w = $('#win'), p = PRIZES[s.prize]; w.hidden = !p; if (p) { const c = make<HTMLCanvasElement>('canvas'); c.width = c.height = 72; prizeIcon(c.getContext('2d')!, p.kind, 7, 7, 58, '#2f5d8c'); w.replaceChildren(document.createTextNode('If you win: '), c, make('b', '', prize(run, s))); }
   }
@@ -74,7 +78,9 @@ export class Camp {
   }
   /** Hangs the paper tags over what they belong to. */
   tags(s: Scene, w: number): void {
-    for (const [q, [x, y]] of [['#who', s.who], ['#mine', s.mine]] as const) { const e = $(q); if (e.hidden) continue; const half = e.offsetWidth / 2, at = clamp(x - half, 8, w - half * 2 - 8); e.style.transform = `translate(${at.toFixed(1)}px, ${(y - e.offsetHeight).toFixed(1)}px)`; e.style.setProperty('--at', `${(x - at).toFixed(1)}px`); }
+    const at = ([['#mine', s.mine], ['#who', s.who]] as const).filter(([q]) => !$(q).hidden).map(([q, [x, y]]) => { const e = $(q), half = e.offsetWidth / 2; return { e, x, l: clamp(x - half, 8, w - half * 2 - 8), y: y - e.offsetHeight }; });
+    if (at[1] && at[1].l + at[1].e.offsetWidth + 6 > at[0].l && Math.abs(at[1].y - at[0].y) < at[0].e.offsetHeight + 4) at[1].y = at[0].y - at[1].e.offsetHeight - 5; // no room side by side: one above the other
+    for (const { e, x, l, y } of at) { e.style.transform = `translate(${l.toFixed(1)}px, ${y.toFixed(1)}px)`; e.style.setProperty('--at', `${(x - l).toFixed(1)}px`); }
   }
   /** Touching one of the visitors is as good as the button. */
   touch(s: Scene, x: number, y: number): void { const g = s.spots.find((q) => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.h); if (g && this.run.offers.length) this.offers(); }

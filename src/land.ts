@@ -14,7 +14,7 @@ export type Spot2 = { x: number; y: number; r: number };
 export type Gap = { x: number; w: number; hp: number; /** When the men it belongs to last walked through. */ ajar?: number };
 /** A wavy line: y = at + slope x + a sin(x/p + q) + b sin(x/pb + qb). */
 export type Wave = { at: number; slope: number; a: number; p: number; q: number; b: number; pb: number; qb: number };
-export type PropKind = 'pine' | 'snowpine' | 'sakura' | 'maple' | 'oak' | 'rock' | 'torii' | 'house' | 'flag' | 'stake' | 'lantern' | 'bridge' | 'paddy' | 'wall' | 'gate' | 'door' | 'fence' | 'fgate' | 'lookout' | 'shrine' | 'cart' | 'tower' | 'tent' | 'maku' | 'fire' | 'rack' | 'barrel' | 'steed' | 'castle' | 'fuji' | 'ridge';
+export type PropKind = 'pine' | 'snowpine' | 'sakura' | 'maple' | 'oak' | 'rock' | 'torii' | 'house' | 'flag' | 'stake' | 'lantern' | 'bridge' | 'paddy' | 'wall' | 'gate' | 'door' | 'fence' | 'fgate' | 'lookout' | 'shrine' | 'cart' | 'tower' | 'tent' | 'maku' | 'fire' | 'rack' | 'barrel' | 'steed' | 'board' | 'castle' | 'fuji' | 'ridge';
 /** What stands about. `s` is size, `v` picks a variant, `h` is how high it stands if not on the ground. */
 export type Prop = { kind: PropKind; x: number; y: number; s: number; f: number; v: number; side?: 0 | 1; h?: number };
 export type Land = {

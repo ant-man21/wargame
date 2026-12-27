@@ -1,11 +1,11 @@
 // The camp at night, painted like a print: sky, castle and hills in a still picture, and in front of it the fire, the people and whatever drifts by.
-import type { Season } from '../land.ts';
+import type { Season, Sky } from '../land.ts';
 import { clamp, hash, lerp } from '../util.ts';
 import { Brush, INK, type P, type Poly, bend } from './brush.ts';
 import * as People from './people.ts';
 
 /** Who is here tonight. `kinds` are your men's weapons, `men` how many you have, `step` how near the castle is (0 to 5). */
-export type Tonight = { seed: number; step: number; men: number; kinds: string[]; captain: boolean; horses: boolean; guests: string[]; joined: string | null; season: Season };
+export type Tonight = { seed: number; step: number; men: number; kinds: string[]; captain: boolean; horses: boolean; guests: string[]; joined: string | null; season: Season; /** Tomorrow's weather. */ sky: Sky };
 /** How much of the page is covered at the bottom and on the right, and how much of the sky on the right. */
 export type Cover = [number, number, number];
 
@@ -103,6 +103,26 @@ export function distance(b: Brush, f: Far): void {
   mist(b, w * 0.1, hy + 1 * k, w * 0.46, 7 * k, 3, m.mist, seed + 2); mist(b, w * 0.95, hy + 5 * k, w * 0.4, 7 * k, 2, m.mist, seed + 5);
 }
 
+/** A wet day or a white one, laid over a picture whose sky ends at `hy`. */
+export function dull(b: Brush, w: number, h: number, hy: number, k: number, sky: Sky, haze: string, seed: number): void {
+  const g = b.c; if (sky === 'clear') return; g.save();
+  if (sky === 'rain') { // low cloud over the sun, and the colour gone out of everything
+    mist(b, w * 0.24, hy * 0.1, w * 0.9, 12 * k, 4, '#56606e', seed); mist(b, w * 0.86, hy * 0.2, w * 0.8, 11 * k, 4, '#66707c', seed + 6); mist(b, w * 0.4, hy * 0.52, w * 0.5, 8 * k, 2, '#7d868e', seed + 9);
+    g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.5; g.fillStyle = '#7f90a2'; g.fillRect(0, 0, w, h);
+  } else {
+    const v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, `${haze}00`); v.addColorStop(clamp(hy / h - 0.16, 0.02, 0.9), haze); v.addColorStop(clamp(hy / h + 0.07, 0.05, 0.95), haze); v.addColorStop(1, `${haze}00`); g.globalAlpha = 0.86; g.fillStyle = v; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+    mist(b, w * 0.2, hy * 0.72, w * 0.7, 10 * k, 3, haze, seed); mist(b, w * 0.88, hy * 0.9, w * 0.7, 10 * k, 3, haze, seed + 3); mist(b, w * 0.4, hy + 24 * k, w * 0.6, 9 * k, 2, haze, seed + 5);
+  }
+  g.restore();
+}
+/** And what of it moves: thin lines of rain, or slow banks of fog. */
+export function falls(g: CanvasRenderingContext2D, w: number, h: number, k: number, sky: Sky, t: number): void {
+  if (sky === 'rain') for (const [col, a, lean, n] of [[INK, 0.5, 0.11, 70], ['#dfe6ea', 0.4, 0.18, 46]] as const) {
+    g.beginPath(); for (let i = 0; i < n; i++) { const v = t * (1.5 + hash(i, 3)) + hash(i, 1) * 7, u = v - Math.floor(v), l = (0.07 + hash(i, 4) * 0.1) * h, x = hash(i, 5 + (Math.floor(v) % 17)) * w * 1.25, y = -l + u * (h + l * 2); g.moveTo(x - y * lean, y); g.lineTo(x - (y + l) * lean, y + l); }
+    g.globalAlpha = a; g.strokeStyle = col; g.lineWidth = 1.05 * k; g.stroke(); g.globalAlpha = 1;
+  } else if (sky === 'fog') for (let i = 0; i < 5; i++) { const x = ((hash(i, 2) * 1.6 + t * 0.006 * (1 + hash(i, 3))) % 1.6) * w - w * 0.3, y = h * (0.3 + i * 0.12), l = w * (0.35 + hash(i, 4) * 0.3), z = (13 + hash(i, 5) * 10) * k; g.globalAlpha = 0.22; g.fillStyle = '#fbf6ea'; for (const [dx, dy, s] of [[0, 0, 1], [l * 0.24, z * 0.9, 0.7]]) { g.beginPath(); g.roundRect(x - (l * s) / 2 + dx, y + dy, l * s, z, z); g.fill(); } g.globalAlpha = 1; }
+}
+
 type Sprite = { c: HTMLCanvasElement; x: number; y: number; w: number; h: number; ox: number; oy: number; still?: boolean; seed: number };
 export class Scene {
   /** Goes on the page: the still picture below, the moving one on top. */
@@ -146,6 +166,7 @@ export class Scene {
     const tents = clamp(Math.round(n.men / 42), 3, 26), rows = tall ? 3 : 2; for (let i = 0; i < tents; i++) { const row = i % rows, y = gy + (20 + row * 15) * k, x = w * (0.46 + 0.56 * ((Math.floor(i / rows) + 0.5 + (row % 2) * 0.4) / Math.ceil(tents / rows))) + (r(i) - 0.5) * 8 * k, z = k * (0.24 + row * 0.07); g.save(); g.translate(x, y); g.scale(z, z); People.tent(b); g.restore(); if (i % 3 === 0) { g.fillStyle = '#ffb347'; g.globalAlpha = 0.35; g.beginPath(); g.ellipse(x - 13 * k, y + 2 * k, 10 * k, 4 * k, 0, 0, 7); g.fill(); g.globalAlpha = 1; b.shape([[x - 16 * k, y + 2 * k], [x - 13 * k, y - 8 * k, 1], [x - 10 * k, y + 2 * k]], '#f28a2e', { line: 0.9 * k }); } }
     // evening comes down over all of it but what the fire lights
     g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = m.dim * 0.9; const v = g.createRadialGradient(fx, fy, 60 * k, fx, fy, Math.max(w, h) * 0.55); v.addColorStop(0, `${m.shade}00`); v.addColorStop(0.75, m.shade); g.fillStyle = v; g.fillRect(0, gy, w, h); g.restore();
+    dull(b, w, h, hy, k, n.sky, m.mist, seed);
 
     this.people(n, tall, fx, fy, tall ? k : Math.min(k, side / 520), seed);
     // close to you: a tree on the left, leaning in
@@ -184,7 +205,7 @@ export class Scene {
     for (const [x, y, z] of this.flags) this.banner(b, x, y, z, time);
     let lit = false; for (const p of this.sprites) { if (!lit && p.y > fy) { lit = true; this.flames(b, fx, fy, s, time); } const up = p.still ? 0 : Math.sin(time * 1.6 + p.seed) * 0.008; g.fillStyle = 'rgba(30,26,54,.3)'; g.beginPath(); g.ellipse(p.x + (p.x - fx) * 0.05, p.y + 1, Math.min(p.w * 0.24, 40 * s), 5 * s, 0, 0, 7); g.fill(); g.drawImage(p.c, p.x - p.ox, p.y - p.oy * (1 + up), p.w, p.h * (1 + up)); }
     if (!lit) this.flames(b, fx, fy, s, time);
-    this.air(g, n, time);
+    if (n.sky === 'clear') this.air(g, n, time); else falls(g, this.w, this.h, clamp(this.k, 0.8, 1.6), n.sky, time);
   }
   private banner(b: Brush, x: number, y: number, z: number, t: number): void {
     const wave = (q: number) => Math.sin(t * 2.2 + q * 3 + x) * 3 * q, L: Poly = [], R: Poly = []; for (let i = 0; i <= 8; i++) { const q = i / 8; L.push([x + 2 * z + wave(q) * 0.3 * z, y - (150 - q * 92) * z]); R.unshift([x + (24 + wave(q)) * z, y - (150 - q * 92) * z + wave(q) * 0.4 * z]); }

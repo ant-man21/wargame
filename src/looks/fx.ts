@@ -14,6 +14,7 @@ export class Fx {
   }
   update(sim: Sim, dt: number): void {
     const r = (n: number) => (Math.random() - 0.5) * n;
+    if (land.sky === 'rain') for (let i = 0; i < 2; i++) if (Math.random() < dt * 40) { const x = r(100), y = r(160) - 6; this.add('splash', x, y, height(x, y) + 0.2, 0, 0, 0.6, 0.18, 0.9, 0.3); }
     for (const e of sim.events) {
       const h = height(e.x, e.y);
       if (e.t === 'gun') {
@@ -31,10 +32,10 @@ export class Fx {
     }
     for (const u of sim.units) if (u.state !== 'gone') for (const m of u.men) {
       const v = Math.hypot(m.vx, m.vy);
-      if (v > 7 && Math.random() < dt * 3) this.add('dust', m.x - m.vx * 0.12, m.y - m.vy * 0.12, height(m.x, m.y) + 0.3, r(1), r(1), 0.6, 0.6, 1.5, 0.9);
+      if (v > 7 && Math.random() < dt * 3 && (!u.side || u.seen)) this.add(land.sky === 'rain' ? 'splash' : 'dust', m.x - m.vx * 0.12, m.y - m.vy * 0.12, height(m.x, m.y) + 0.3, r(1), r(1), 0.6, 0.6, 1.5, 0.9);
     }
     for (const a of sim.shots) if (a.fire && Math.random() < dt * 14) { const k = a.t / a.T; this.add('ember', a.x0 + (a.x1 - a.x0) * k, a.y0 + (a.y1 - a.y0) * k, a.h0 + (a.h1 - a.h0) * k + 4 * k * (1 - k) * a.T * a.T * 2.6, 0, 0, 0.5, 0.45, -0.4, 0.4); }
-    const snow = land.season === 'snow'; if (Math.random() < dt * (this.air === 'petal' ? (snow ? 40 : 9) : 4)) {
+    const snow = land.season === 'snow', sky = land.sky ?? 'clear'; if (sky === 'clear' && Math.random() < dt * (this.air === 'petal' ? (snow ? 40 : 9) : 4)) {
       if (this.air === 'petal') this.add('petal', -55 + Math.random() * 100, -70 + Math.random() * 140, 14, (snow ? 1.4 : 3.5) + r(2), r(2), snow ? -1.8 : -1.3, snow ? 0.24 : 0.34, 0, 9);
       else { const x = r(110), y = land.stream && Math.random() < 0.5 ? streamY(x) + r(14) : 20 + Math.random() * 70; this.add('wisp', x, y, height(x, y) + 1.5, r(1.4), r(1.4), 0.35, 0.8, 0, 6); }
     }

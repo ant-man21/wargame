@@ -46,6 +46,8 @@
       #news { position: absolute; top: calc(var(--t) + 54px); left: var(--l); right: var(--rt); width: fit-content; max-width: 380px; margin: 0 auto; padding: 6px 13px; background: var(--ink); color: var(--paper); border-radius: var(--r); font-size: 16px; text-align: center; text-wrap: balance; }
       .tag { position: absolute; left: 0; top: 0; padding: 0 13px 0 25px; white-space: nowrap; will-change: transform; } .tag:active { transform: none; } .tag::before { content: ''; position: absolute; left: 10px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 9px; background: var(--them); } .tag::after { content: ''; position: absolute; left: var(--at, 50%); top: 100%; width: 1.5px; height: 16px; background: var(--line); } #mine::before { background: var(--you); }
       #next { position: absolute; left: var(--l); right: var(--rt); bottom: var(--bt); max-width: 420px; margin: auto; padding: 11px 13px 12px 15px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); } #next { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; } #next h2 { font-size: 25px; } #next p { grid-column: 1 / -1; margin: 7px 0 0; } #march { grid-column: 2; grid-row: 1 / 3; width: auto; min-width: 116px; margin: 0; padding: 0 20px; }
+      #way .card2 { max-height: calc(100% - 12px); overflow: auto; touch-action: pan-y; }
+      #rest { grid-column: 1 / -1; margin-top: 9px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } #rest { white-space: nowrap; } #rest small { font-size: 15px; line-height: 1.1; color: var(--ink); text-align: right; white-space: normal; text-wrap: balance; } #knows { color: var(--them); } #knows span { display: block; }
       #way { position: fixed; inset: 0; pointer-events: none; } #way > * { pointer-events: auto; } #back2 { position: absolute; top: var(--t); left: var(--l); }
       #stops { position: absolute; inset: 0; pointer-events: none !important; } #stops button { pointer-events: auto; position: absolute; transform: translateX(-50%); min-height: 32px; padding: 0 11px 1px; font-size: 16px; line-height: 1.05; white-space: nowrap; } #stops button::before { content: ''; position: absolute; left: 50%; width: 116px; margin-left: -58px; bottom: 0; height: 128px; } #stops button:only-child { visibility: hidden; }
       .card2 { position: absolute; left: var(--l); right: var(--rt); bottom: var(--bt); max-width: 420px; margin: auto; padding: 13px 15px 13px 17px; display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); } .card2 h2 { font-size: 25px; } .card2 p { grid-column: 1 / -1; margin: 7px 0 0; } #go2 { grid-column: 2; grid-row: 1 / 3; width: auto; min-width: 116px; margin: 0; padding: 0 20px; }
@@ -113,6 +115,7 @@
       @media (max-height: 480px) and (max-width: 740px) { #foot { grid-template-columns: minmax(0, 1fr) auto; } #acts button { padding: 0 10px; } }
       @media (max-height: 620px) and (max-width: 480px) { #pick h2 { font-size: 26px; } #places { grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; } :is(#places, #army) button { min-height: 42px; font-size: 15px; line-height: 1.05; padding: 0 2px; } #army { gap: 4px; margin-top: 8px; } #fair { margin-top: 6px; } .pair { margin-top: 8px; } .pair button { min-height: 46px; } #pick .two { margin-top: 8px; } #pick .two button { min-height: 42px; } .sheet h1 { font-size: 28px; } .sheet > div { padding: 12px 14px; } .how { gap: 6px; margin-top: 10px; } .two { margin-top: 10px; } .big { margin-top: 11px; } body { font-size: 16px; } }
       @media (prefers-reduced-motion: reduce) { .painted { animation: none; } .card.shaky { animation: none; background: var(--them); } }
+      @media (max-width: 350px), (max-height: 480px) { :is(#next, .card2) small { grid-column: 1 / -1; } #march, #go2 { grid-row: 2; } #march, #go2 { min-height: 46px; } #next p, #way .card2 p { margin-top: 4px; } }
     </style>
   </head>
   <body data-look="print" data-mode="menu" data-view="watch">
@@ -153,11 +156,11 @@
     <section id="camp" hidden>
       <button id="leave">Menu</button><div id="road" role="img"></div><p id="news"></p>
       <button id="who" class="tag"></button><button id="mine" class="tag"></button>
-      <div id="next"><small></small><h2></h2><p></p><button id="march" class="big">March</button></div>
+      <div id="next"><small></small><h2></h2><p></p><button id="march" class="big">March</button><button id="rest" class="say"></button></div>
     </section>
     <section id="way" hidden>
       <div id="stops"></div><button id="back2">Camp</button>
-      <div class="card2"><small></small><h2></h2><button id="go2" class="big">March</button><p></p><div id="foes" class="roll" role="img"></div><div id="win" class="roll"></div></div>
+      <div class="card2"><small></small><h2></h2><button id="go2" class="big">March</button><p></p><p id="knows"></p><div id="foes" class="roll" role="img"></div><div id="win" class="roll"></div></div>
     </section>
     <section id="tale" hidden>
       <button id="back3">Menu</button>

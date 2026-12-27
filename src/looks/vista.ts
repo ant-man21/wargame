@@ -6,7 +6,7 @@ import { drawIcon } from '../icons.ts';
 import { clamp, hash, lerp } from '../util.ts';
 import { Brush, INK, type P, type Poly, bend } from './brush.ts';
 import * as People from './people.ts';
-import { type Cover, LEAF, MOODS, type Tonight, canvas, distance, mist, tree } from './scene.ts';
+import { type Cover, LEAF, MOODS, type Tonight, canvas, distance, dull, falls, mist, tree } from './scene.ts';
 import { cottage, lantern, torii } from './stage.ts';
 
 /** `near`: the ways on, left to right. `beyond`: what's after those, small in the distance. */
@@ -76,7 +76,7 @@ const PLACES: Record<PlaceId, (v: Valley, x: number, y: number, s: number, side:
 
 export class Vista {
   box = document.createElement('div'); private back = canvas(1, 1); private front = canvas(1, 1); private key = ''; private at: [number, number] = [1, 1]; private pick = 0;
-  private ways: Poly[] = []; private size: (y: number) => number = () => 1; private foot: HTMLCanvasElement[] = []; private banner = canvas(1, 1); private smokes: [number, number, number][] = []; private leaf = '';
+  private ways: Poly[] = []; private size: (y: number) => number = () => 1; private foot: HTMLCanvasElement[] = []; private banner = canvas(1, 1); private smokes: [number, number, number][] = []; private leaf = ''; private sky: Tonight['sky'] = 'clear';
   /** Where the board with each place's name goes, in points on the page. */
   spots: [number, number][] = [];
   constructor() { this.box.className = 'painted'; this.box.append(this.back, this.front); }
@@ -111,7 +111,7 @@ export class Vista {
     land.put(at(0.2), () => { mist(b, S * 0.02, at(0.185), S * 0.36, 7, 2, m.mist, seed); mist(b, S * 1.0, at(0.2), S * 0.4, 7, 2, m.mist, seed + 4); });
     land.paint();
     // evening over all of it, darkest at the corners
-    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = m.dim * 0.8; const q = g.createRadialGradient(S * 0.5, at(0.36), D * 0.35, S * 0.5, at(0.36), Math.max(S, L) * 0.85); q.addColorStop(0, `${m.shade}00`); q.addColorStop(1, m.shade); g.fillStyle = q; g.fillRect(0, hy, W, H); g.restore();
+    g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = m.dim * 0.8; const q = g.createRadialGradient(S * 0.5, at(0.36), D * 0.35, S * 0.5, at(0.36), Math.max(S, L) * 0.85); q.addColorStop(0, `${m.shade}00`); q.addColorStop(1, m.shade); g.fillStyle = q; g.fillRect(0, hy, W, H); g.restore(); dull(b, W, H, hy, 1, v.night.sky, m.mist, seed); this.sky = v.night.sky;
     g.setTransform(d, 0, 0, d, 0, 0); for (let y = 0; y < h; y += 2.6) { g.globalAlpha = 0.01 + hash(Math.round(y), 5) * 0.035; g.fillStyle = INK; g.fillRect(0, y, w, 0.8); } g.globalAlpha = 1;
     this.spots = spots.map(([x, y]) => [x * k, (y + (last ? 24 : 21) * s) * k]);
     this.smokes = v.near.flatMap((id, i) => (id === 'village' ? [[-30, -60], [33, -62]] : id === 'raid' ? [[2, -34], [-20, -14]] : id === 'fort' ? [[-34, -58]] : []).map(([x, y]): [number, number, number] => [spots[i][0] + x * s, spots[i][1] + y * s, s])); this.leaf = land.season === 'snow' ? '#ffffff' : land.season === 'autumn' ? '#e88a34' : '#f7c8d0';
@@ -125,6 +125,7 @@ export class Vista {
     const len: number[] = [0]; for (let i = 1; i < way.length; i++) len.push(len[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], (way[i][1] - way[i - 1][1]) * 2) / this.size(way[i][1])); const all = len[len.length - 1], gap = 118, n = Math.floor(all / gap), men: [number, number, number, number, number][] = [];
     for (let i = 0; i < n; i++) { const at = (i * gap + ((t * 26) % (gap * 6))) % all, j = Math.max(1, len.findIndex((l) => l >= at)), q = (at - len[j - 1]) / (len[j] - len[j - 1] || 1), x = lerp(way[j - 1][0], way[j][0], q), y = lerp(way[j - 1][1], way[j][1], q); men.push([x, y, this.size(y), clamp((all - at) / 120, 0, 1), i]); }
     for (const [x, y, s, a, i] of men.sort((p, q) => p[1] - q[1])) { g.globalAlpha = a; for (const o of [-1, 1]) { const f = this.foot[Math.floor(t * 3 + i + (o > 0 ? 1 : 0)) & 1]; g.drawImage(f, x + (o * 20 - 36) * s, y - 180 * s + o * 7 * s, 80 * s, 190 * s); } if (i % 6 === 3) g.drawImage(this.banner, x - 20 * s, y - 240 * s, 110 * s, 250 * s); } g.globalAlpha = 1;
+    if (this.sky !== 'clear') { falls(g, w / k, this.front.height / d / k, 1, this.sky, t); return; }
     g.fillStyle = this.leaf; const h = this.front.height / d / k, W = w / k; for (let i = 0; i < 16; i++) { const x = (hash(i, 81) * W + t * 14 * (0.6 + hash(i, 82)) + Math.sin(t + i) * 9) % W, y = (hash(i, 83) * h + t * 22 * (0.6 + hash(i, 84))) % h; g.save(); g.translate(x, y); g.rotate(t * (1 + hash(i, 85)) + i); g.beginPath(); g.ellipse(0, 0, 2.4, 1.3, 0, 0, 7); g.fill(); g.restore(); }
   }
 }

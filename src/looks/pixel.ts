@@ -238,7 +238,7 @@ export class PixelLook implements Look {
 
     type Item = { y: number; x?: number; m?: Man; t?: Thing; p?: Fx['puffs'][0]; f?: Fallen };
     const all: Item[] = this.things.map((t) => ({ y: t.y, t }));
-    for (const u of sim.units) if (u.state !== 'gone') for (const m of u.men) all.push({ x: m.px + (m.x - m.px) * part, y: m.py + (m.y - m.py) * part, m });
+    for (const u of sim.units) if (u.state !== 'gone' && (!u.side || u.seen)) for (const m of u.men) all.push({ x: m.px + (m.x - m.px) * part, y: m.py + (m.y - m.py) * part, m });
     for (let i = this.drawn; i < sim.fallen.length; i++) all.push({ y: sim.fallen[i].y, f: sim.fallen[i] });
     for (const p of fx.puffs) all.push({ y: p.y - 0.5, p });
     all.sort((a, c) => c.y - a.y);

@@ -34,6 +34,8 @@ export type Run = {
   hurt: Partial<Record<Kind, number>>;
   /** What he's learned about how you win: the share of your kills by each trick, the last battles counting most. */
   mind: Partial<Record<Trick, number>>;
+  /** What he's just found out, until you've heard about it. */
+  word: Trick | '';
   /** What you chose, for the notes and the end. */
   took: string[]; killed: number; lost: number;
 };
@@ -44,9 +46,11 @@ export const MOST = 9, LEAST = 10;
 export const ORDER: Kind[] = ['spear', 'guard', 'sword', 'bow', 'ranger', 'gun', 'horse', 'giant', 'general'];
 
 /** How many of them wait at each step, and how good they are. */
-export const MIGHT = [380, 435, 490, 550, 610, 775], GRADE = [0.7, 0.75, 0.78, 0.8, 0.82, 0.84];
-/** All he has when you set out, how many more he raises for every day you give him, and how many fit on the castle's walls. */
-export const HOST = 2400, RAISE = 60, FULL = 820;
+export const MIGHT = [380, 425, 470, 515, 565, 775], GRADE = [0.7, 0.75, 0.78, 0.8, 0.82, 0.84];
+/** All he has when you set out, how many more he raises for every day you give him, and the share of what's left that stands at the castle. */
+export const HOST = 2400, RAISE = 60, HOME = 0.6;
+/** How many you'd find at the castle if you got there today. */
+export const garrison = (run: Pick<Run, 'host'>): number => Math.round(clamp(run.host * HOME, 260, 900));
 
 /** Four ways to win, and the army for each. The better the men, the fewer you get. */
 export type Style = { id: string; name: string; text: string; army: [Kind, number][] };
@@ -73,7 +77,7 @@ function lay(seed: number): Stop[][] {
   return rows;
 }
 export function begin(seed: number, style = 'anvil'): Run {
-  const run: Run = { seed, step: 0, rows: lay(seed), path: [], army: first(1, style), grade: {}, quiver: 1, offers: [], news: '', story: null, seen: [], marks: [], edge: 1, took: [style], killed: 0, lost: 0, host: HOST, day: 0, sky: 'clear', hurt: {}, mind: {} };
+  const run: Run = { seed, step: 0, rows: lay(seed), path: [], army: first(1, style), grade: {}, quiver: 1, offers: [], news: '', story: null, seen: [], marks: [], edge: 1, took: [style], killed: 0, lost: 0, host: HOST, day: 0, sky: 'clear', hurt: {}, mind: {}, word: '' };
   night(run); return run;
 }
 /** A run as it was kept on the phone. One from an older version gets the road it never had; null if it's nothing of ours. */
@@ -152,12 +156,12 @@ export const odds = (run: Run, s = stop(run)): number => run.edge * (s.hard ? 1.
 export function field(run: Run, go = 0, same = false): Sim {
   const b = next(run); if (!same) place(b.id, run.seed * 10 + run.step, run.step); land.sky = run.sky;
   if (b.id === 'castle' && run.marks.includes('gate')) for (const g of land.gaps) g.hp = 0; // somebody inside kept his word
-  const last = b.id === 'castle', theirs = last ? host(b, (clamp(run.host, 200, FULL) / b.weight) * odds(run), GRADE[run.step] + Math.max(0, run.host - FULL) / 5000) : host(b, Math.min(MIGHT[run.step] * odds(run), run.host * 0.7), GRADE[run.step]);
+  const last = b.id === 'castle', theirs = last ? host(b, (garrison(run) / b.weight) * odds(run), GRADE[run.step]) : host(b, Math.min(MIGHT[run.step] * odds(run), run.host * 0.7), GRADE[run.step]);
   return new Sim(stand(run.army, run), braced(theirs, knows(run)), run.seed + run.step * 7 + go * 101, b.goal());
 }
 /** What he's sure of about you: at most two things. He's had longest to think about it at the castle. */
 export function knows(run: Pick<Run, 'mind' | 'step'>): Knows {
-  const all = (Object.entries(run.mind) as [Trick, number][]).map(([t, m]) => [t, clamp((m - 0.3) / 0.35 + (run.step === LAST ? 0.2 : 0), 0, 1)] as const).filter(([, k]) => k > 0.12).sort((a, b) => b[1] - a[1]); return Object.fromEntries(all.slice(0, 2));
+  const all = (Object.entries(run.mind) as [Trick, number][]).map(([t, m]) => [t, clamp((m - 0.3) / 0.35 + (run.step === LAST && m > 0.25 ? 0.2 : 0), 0, 1)] as const).filter(([, k]) => k > 0.12).sort((a, b) => b[1] - a[1]); return Object.fromEntries(all.slice(0, 2));
 }
 /** The same men, armed for you. */
 export function braced(list: Muster[], k: Knows): Muster[] {
@@ -182,13 +186,13 @@ export function heal(run: Run, share: number): void { for (const k of ORDER) { c
 export const wounded = (run: Run): number => ORDER.reduce((n, k) => n + (run.hurt[k] ?? 0), 0);
 const sky = (run: Run) => { const r = rng(run.seed * 401 + run.day * 53 + run.step * 7); for (let i = 0; i < 3; i++) r(); const v = r(); run.sky = !run.step || v < 0.58 ? 'clear' : v < 0.84 ? 'rain' : 'fog'; };
 /** Of those who fell, some get up again at once, and some need days. The rest stay where they are. */
-const FIT = 0.4, HURT = 0.35;
+const FIT = 0.45, HURT = 0.4;
 /** Those who ran come back, some of the fallen get up again, you get what you fought for, he counts what he has left, and the castle is a battle nearer. */
 export function won(run: Run, sim: Sim): void {
   const us = sim.units.filter((u) => u.side === 0), s = stop(run); run.path = [...run.path.slice(0, run.step), run.rows[run.step].indexOf(s)];
   run.day++; heal(run, 0.5); const hurt = { ...run.hurt };
   run.army = us.map((u) => { const fell = u.total - u.men.length, fit = Math.round(fell * FIT), bad = Math.round(fell * HURT); run.lost += fell - fit - bad; hurt[u.kind] = (hurt[u.kind] ?? 0) + bad; return { kind: u.kind, men: u.men.length + fit }; }); run.hurt = hurt;
-  run.host = Math.max(150, run.host - sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0)); learn(run, sim);
+  run.host = Math.max(150, run.host - sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0)); const knew = knows(run); learn(run, sim); run.word = (Object.keys(knows(run)) as Trick[]).find((t) => !knew[t]) ?? '';
   run.killed += us.reduce((n, u) => n + u.kills, 0); run.edge = 1; PRIZES[s.prize]?.take(run, much(run, s)); run.step++; tidy(run); if (run.step <= LAST) night(run);
 }
 /** What winning a place brings: more further on, and more where it's hard. */
@@ -197,7 +201,7 @@ const troop = (kind: Kind, n: number, what: string): Prize => ({ kind, n, text: 
 export const PRIZES: Record<string, Prize> = {
   spears: troop('spear', 45, 'spears'), guards: troop('guard', 22, 'naginatas'), swords: troop('sword', 25, 'samurai'), bows: troop('bow', 30, 'archers'), rangers: troop('ranger', 20, 'yumi samurai'), guns: troop('gun', 24, 'matchlocks'), horses: troop('horse', 18, 'riders'),
   arrows: { kind: 'arrows', n: 25, text: (k) => `${k}% more arrows and shot`, take: (r, k) => { r.quiver = Math.min(2.5, r.quiver + k / 100); } },
-  steel: { kind: 'steel', n: 6, text: () => 'good steel for everybody', take: (r, k) => better(r, k / 100, ...ORDER) },
+  steel: { kind: 'steel', n: 6, text: () => 'good steel for all', take: (r, k) => better(r, k / 100, ...ORDER) },
 };
 export const much = (run: Run, s: Stop): number => Math.round((PRIZES[s.prize]?.n ?? 0) * (1 + 0.12 * run.rows.findIndex((row) => row.includes(s))) * (s.hard ? 1.6 : 1));
 export const prize = (run: Run, s: Stop): string => PRIZES[s.prize]?.text(much(run, s)) ?? '';
@@ -238,7 +242,7 @@ export function take(run: Run, id: string): void { if (!run.offers.includes(id))
 /** In a few words, for the notes: spear250+50 sword36+36 … */
 export const roll = (army: Squad[]) => ORDER.flatMap((k) => { const us = army.filter((s) => s.kind === k); return us.length ? [`${k}${us.map((s) => s.men).join('+')}`] : []; }).join(' ');
 /** A battle by itself, outside a run: `size` 1 is 500 men, and `fair` makes them as many as you. */
-export function single(id: PlaceId, seed: number, size: number, fair: boolean, army: Squad[], same = false): Sim {
-  if (!same) place(id, seed, id === 'castle' ? 5 : seed % 5); const b = battle(id), n = 500 * size;
-  return new Sim(stand(army), host(b, fair ? n / clamp(b.weight, 0.9, 9) : n * 1.45, fair ? 1 : size > 1 ? 0.78 : 0.84), seed, b.goal());
+export function single(id: PlaceId, seed: number, size: number, fair: boolean, army: Squad[], same = false, sky: Sky = 'clear', mind: Knows = {}): Sim {
+  if (!same) place(id, seed, id === 'castle' ? 5 : seed % 5); land.sky = sky; const b = battle(id), n = 500 * size;
+  return new Sim(stand(army), braced(host(b, fair ? n / clamp(b.weight, 0.9, 9) : n * 1.45, fair ? 1 : size > 1 ? 0.78 : 0.84), mind), seed, b.goal());
 }
