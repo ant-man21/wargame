@@ -3,7 +3,7 @@ import pixelFont from '@fontsource/pixelify-sans/files/pixelify-sans-latin-600-n
 import digitFont from '@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2?inline';
 import antiqueFont from '@fontsource/zen-antique/files/zen-antique-latin-400-normal.woff2?inline';
 import { BATTLES, battle } from './battles.ts';
-import { Camp, tonight } from './camp.ts';
+import { Camp, type Page, since as different, tonight, view } from './camp.ts';
 import { JAPAN, LOOKS, type LookId } from './campaign.ts';
 import { Captain } from './captain.ts';
 import { $, Hud } from './hud.ts';
@@ -11,13 +11,17 @@ import { GLLook, STYLES } from './looks/gl.ts';
 import { Fx } from './looks/fx.ts';
 import type { Cam, Look } from './looks/look.ts';
 import { PixelLook } from './looks/pixel.ts';
-import { Scene } from './looks/scene.ts';
+import { dress } from './looks/paper.ts';
+import { type Cover, Scene } from './looks/scene.ts';
+import { Stage } from './looks/stage.ts';
+import { Vista } from './looks/vista.ts';
 import { drawn, inField, routes } from './orders.ts';
 import { Overlay, type Plan } from './overlay.ts';
 import { Record, called, names } from './record.ts';
 import type { PlaceId } from './places.ts';
-import { type Run, type Squad, begin, field, first, men, roll, single, won } from './run.ts';
+import { type Run, ARMIES, type Squad, answer, begin, field, first, men, mend, next as nextUp, prize, roll, single, stop, won } from './run.ts';
 import { STEP, type Sim, type Told, type Unit } from './sim.ts';
+import { story } from './stories.ts';
 import { land } from './land.ts';
 import { listen } from './touch.ts';
 import { type Pt, clamp, dist, lerp } from './util.ts';
@@ -31,8 +35,8 @@ const SLOW = 0.12, THINK = 0.35;
 const SMUDGE = 8, REGRET = 12;
 const FAST = 45; // pictures a second we'd like at least
 
-type Mode = 'menu' | 'camp' | 'deploy' | 'fight' | 'over';
-let mode: Mode = 'menu', paused = false, size = 1, fair = true, sim: Sim, captain: Captain, fx: Fx, plan: Plan | null = null;
+type Mode = 'menu' | 'tale' | 'camp' | 'road' | 'deploy' | 'fight' | 'over';
+let mode: Mode = 'menu', paused = false, size = 1, fair = true, style = 'anvil', sim: Sim, captain: Captain, fx: Fx, plan: Plan | null = null;
 let id: LookId = camp.looks[0], look: Look | null = null, W = 1, H = 1, time = 1, rate = 1, owed = 0, finger: [number, number] | null = null, shown = false;
 const looks: { gl?: GLLook; pixel?: PixelLook } = {};
 /** What you've already done once, so the hints can stop. */
@@ -41,8 +45,8 @@ const did = { line: false, attack: false, watch: false };
 let run: Run | null = null, solo: { id: PlaceId; seed: number; army: Squad[] } | null = null, go = 0, where: PlaceId = 'meadow';
 const SAVED = 'wargame.run';
 const keep = () => { try { if (run) localStorage.setItem(SAVED, JSON.stringify(run)); else localStorage.removeItem(SAVED); } catch { /* private window: it lasts as long as the page does */ } };
-try { const r = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as Run | null; if (r && Array.isArray(r.army) && r.army.length && r.road.every((id) => battle(id)) && r.step < r.road.length) run = r; } catch { /* nothing saved, or not one of ours */ }
-const fought = () => battle(solo ? solo.id : run!.road[run!.step]), dice = () => 1 + Math.floor(Math.random() * 9000);
+try { run = mend(JSON.parse(localStorage.getItem(SAVED) ?? 'null')); } catch { /* nothing saved, or not one of ours */ }
+const fought = () => (solo ? battle(solo.id) : nextUp(run!)), dice = () => 1 + Math.floor(Math.random() * 9000);
 const notes = new Record(() => { $('#noted').hidden = !notes.works; kept(); });
 const note = (text: string) => notes.add(sim, text);
 const kept = () => { $('#kept').hidden = !window.claude; $('#kept').textContent = notes.works ? 'Saved for Claude to look at.' : 'This battle could not be saved for Claude.'; };
@@ -54,10 +58,15 @@ const widest = () => (H > W ? 122 : 134), closest = () => (id === 'pixel' ? 33 :
 const plain = (): Cam => { // your army just above the buttons, and as much of the field as fits
   const span = H > W ? 104 : 116, m = span / Math.min(W, H); const low = Math.min(-79, ...sim.units.filter((u) => u.side === 0).map((u) => u.cy - u.r - 2)); return { x: 0, y: id === 'pixel' ? -22 : low + (H / 2 - clear()[1]) * m, span, tilt: id === 'pixel' ? 0 : 1 };
 };
-/** The painted camp, behind the menu too. */
-const painted = new Scene(), indoors = () => mode === 'menu' || mode === 'camp';
-function paint(): void { if (!indoors()) return; const who = tonight(run ?? begin(3), land.season); const card = $(mode === 'camp' ? '#next' : '#menu > div').getBoundingClientRect(); painted.show(mode === 'menu' ? { ...who, guests: [], joined: null } : who, W, H, devicePixelRatio || 1, H > W ? [clamp(H - card.top, 0, H * 0.6), 0, 0] : [0, clamp(W - card.left, 0, W * 0.5), card.top < H * 0.4 ? 1 : 0]); if (mode === 'camp') tent.tags(painted, W); }
-const hang = () => scene.replaceChildren(...(indoors() ? [painted.box] : look ? [look.canvas] : []));
+/** The painted camp, behind the menu too, the view up the road, and the scenes in between. */
+const painted = new Scene(), valley = new Vista(), stage = new Stage(), indoors = () => mode === 'menu' || mode === 'tale' || mode === 'camp' || mode === 'road', canvas_ = () => (mode === 'road' ? valley : mode === 'tale' ? stage : painted);
+let page: Page | null = null;
+function paint(): void {
+  if (!indoors()) return;
+  if (mode === 'tale') { const card = $('#tale .card2').getBoundingClientRect(), cover: Cover = H > W ? [clamp(H - card.top, 0, H * 0.62), 0, 0] : [0, clamp(W - card.left, 0, W * 0.6), 0]; stage.show(page!.set, W, H, devicePixelRatio || 1, cover); return; }
+  if (mode === 'road') { const card = $('#way > .card2').getBoundingClientRect(); valley.show(view(run!, land.season), W, H, devicePixelRatio || 1, H > W ? [clamp(H - card.top, 0, H * 0.6), 0, 0] : [0, clamp(W - card.left, 0, W * 0.6), 0]); tent.stops(run!, valley.spots, H > W ? W : card.left); return; }
+  const who = tonight(run ?? begin(3), land.season); const card = $(mode === 'camp' ? '#next' : '#menu > div').getBoundingClientRect(); painted.show(mode === 'menu' ? { ...who, guests: [], joined: null } : who, W, H, devicePixelRatio || 1, H > W ? [clamp(H - card.top, 0, H * 0.6), 0, 0] : [0, clamp(W - card.left, 0, W * 0.5), card.top < H * 0.4 ? 1 : 0]); if (mode === 'camp') tent.tags(painted, W); }
+const hang = () => { const e = indoors() ? canvas_().box : look?.canvas; if (!e) scene.replaceChildren(); else if (scene.firstChild !== e) scene.replaceChildren(e); };
 let intro = 0;
 const cam: Cam = { x: 0, y: -36, span: 46, tilt: 0 }; let goal: Partial<Cam> | null = null, watching = true, map: Cam = { ...cam };
 /** While you watch, the camera looks for the fighting by itself until you move it. */
@@ -103,13 +112,15 @@ function set(same = false): void {
   sim = solo ? single(solo.id, solo.seed, size, fair, solo.army, same) : field(run!, go, same); captain = new Captain(sim, 1); clean(); refresh();
 }
 function to(next_: Mode): void {
-  const was = mode; mode = next_; document.body.dataset.mode = mode; for (const [q, on] of [['#menu', mode === 'menu'], ['#pick', false], ['#end', false], ['#camp', mode === 'camp'], ['#title', false], ['#paused', paused]] as const) $(q).hidden = !on;
+  const was = mode; mode = next_; document.body.dataset.mode = mode; for (const [q, on] of [['#menu', mode === 'menu'], ['#way', mode === 'road'], ['#tale', mode === 'tale'], ['#pick', false], ['#end', false], ['#camp', mode === 'camp'], ['#title', false], ['#paused', paused]] as const) $(q).hidden = !on;
   if (mode === 'menu' || mode === 'camp') {
     if (was === 'fight') { note('left'); notes.save(); }
     solo = null; sim = field(run ?? begin(3)); clean(); watching = true; led = false; document.body.dataset.view = 'watch';
     if (mode === 'camp') tent.open(run!); else { $('#go').hidden = !run; $('#new').className = run ? 'plain' : 'big'; $('#new').textContent = run ? 'Start again' : 'Set out'; if (run) $('#go').textContent = `Go on: ${men(run)} men, ${run.step} won`; }
     paint();
   }
+  if (mode === 'tale') { clean(); watching = true; led = false; document.body.dataset.view = 'watch'; if (page) tent.tale(page); paint(); }
+  if (mode === 'road') { clean(); watching = true; led = false; document.body.dataset.view = 'watch'; tent.way(run!, sim = field(run!)); paint(); }
   hang();
   if (mode === 'deploy') {
     const b = fought(); map = plain(); watching = true; led = false; document.body.dataset.view = 'watch'; Object.assign(cam, { x: 6, y: land.line - 26, span: H > W ? 40 : 46, tilt: 0 }); goal = null; intro = 3.4;
@@ -129,9 +140,9 @@ function finish(): void {
   let title = win ? 'You won' : 'You lost', again = 'Fight again', other = 'Another battle';
   if (!solo && run) {
     if (win) {
-      won(run, sim); go = 0; const last = run.step === run.road.length;
-      if (last) { title = camp.words.end; list.splice(0, list.length, ['Men who saw it', `${men(run)}`], ['Men you lost on the way', String(run.lost)], ['Enemies killed', String(run.killed)], ['It took', `${run.road.length} battles`]); run = null; again = 'Set out again'; other = 'Back to the start'; }
-      else { list.push(['Your army now', `${men(run)} men`]); again = 'Make camp'; other = ''; }
+      const got = prize(run, stop(run)); won(run, sim); go = 0; const last = run.step === run.rows.length;
+      if (last) { title = camp.words.end; list.splice(0, list.length, ['Men who saw it', `${men(run)}`], ['Men you lost on the way', String(run.lost)], ['Enemies killed', String(run.killed)], ['It took', `${run.rows.length} battles`]); run = null; again = 'Go in'; other = ''; }
+      else { list.push(['You fought for', got], ['Your army now', `${men(run)} men`]); again = 'Make camp'; other = ''; }
       keep();
     } else { again = 'Fight it again'; other = 'Give up the road'; }
   }
@@ -144,7 +155,8 @@ function pause(on: boolean): void { if ((mode !== 'fight' && mode !== 'deploy') 
 function task(): void {
   const g = sim.goal, e = $('#task'); let s = '';
   if (mode === 'fight' && sim.winner === null) {
-    if (g.kind === 'hold') { const t = Math.max(0, Math.ceil(g.secs - sim.time)); s = `Dawn in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+    if (g.kind === 'hold' || (g.kind === 'keep' && sim.taken < 0.2 && sim.time > 7)) { const t = Math.max(0, Math.ceil(g.secs - sim.time)); s = `${g.kind === 'hold' ? 'Dawn' : 'Help comes'} in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+    else if (g.kind === 'keep' && sim.taken >= 0.2) s = `Get them out: ${Math.ceil(g.lose - sim.taken)}`;
     else if (g.kind === 'take') s = sim.taken > 0.1 ? `Hold it: ${Math.ceil(g.secs - sim.taken)}` : fought().task;
     else if (sim.time < 7) s = fought().task;
   }
@@ -240,7 +252,7 @@ listen($('#over'), {
   },
   tap,
   move(x0, y0, x1, y1, zoom) {
-    if (!look || mode === 'menu' || mode === 'camp' || intro > 0) return;
+    if (!look || indoors() || intro > 0) return;
     led = false; if (clock - moved > 0.6 || zoom !== 1 !== zoomed) { zoomed = zoom !== 1; note(zoomed ? 'zoom' : `move the ${watching ? 'camera' : 'map'}`); } moved = clock;
     const a = look.pick(x0, y0), b = look.pick(x1, y1), most = cam.span * 0.12; goal = null;
     cam.x += clamp(a.x - b.x, -most, most); cam.y += clamp(a.y - b.y, -most, most);
@@ -253,25 +265,34 @@ listen($('#over'), {
 $('#menu h1').textContent = camp.words.title; $('#story').textContent = camp.words.story;
 const wish = new URLSearchParams(location.search).get('look') as LookId | null;
 hud.looks(wish && LOOKS[wish] && !camp.looks.includes(wish) ? [...camp.looks, wish] : camp.looks, id, show);
-const tent = new Camp(camp, { march: () => { keep(); set(); to('deploy'); }, leave: () => to('menu'), took: (r) => { keep(); tent.open(r); paint(); } });
+const tent = new Camp(camp, { march: () => { keep(); set(); to('deploy'); }, road: () => { keep(); to('road'); }, chose: (r) => { keep(); valley.go(r.rows[r.step].indexOf(stop(r))); return (sim = field(r)); }, back: () => to('camp'), leave: () => to('menu'), took: (r) => { keep(); tent.open(r); paint(); } });
 const one = <T,>(box: string, read: (b: HTMLButtonElement) => T, put: (v: T) => void) => document.querySelectorAll<HTMLButtonElement>(`${box} button`).forEach((b) => b.addEventListener('click', () => { put(read(b)); document.querySelectorAll(`${box} button`).forEach((o) => o.setAttribute('aria-pressed', String(o === b))); }));
 $('#places').replaceChildren(...BATTLES.map((q) => { const b = document.createElement('button'); b.textContent = q.name; b.dataset.id = q.id; b.setAttribute('aria-pressed', String(q.id === where)); return b; }));
 one('#places', (b) => b.dataset.id as PlaceId, (v) => { where = v; }); one('#size', (b) => +b.dataset.k!, (v) => { size = v; }); one('#fair', (b) => b.dataset.fair === '1', (v) => { fair = v; });
-const alone = () => { solo = { id: where, seed: dice(), army: first(size) }; go = 0; set(); to('deploy'); }, setOut = () => { run = begin(dice()); go = 0; keep(); to('camp'); };
-$('#go').addEventListener('click', () => { go = 0; to('camp'); });
+$('#army').replaceChildren(...ARMIES.map((q) => { const b = document.createElement('button'); b.textContent = q.name; b.dataset.id = q.id; b.setAttribute('aria-pressed', String(q.id === style)); return b; })); one('#army', (b) => b.dataset.id!, (v) => { style = v; });
+const alone = () => { solo = { id: where, seed: dice(), army: first(size, style) }; go = 0; set(); to('deploy'); }, setOut = () => turn({ set: 'start', title: camp.words.start[0], text: camp.words.start[1], can: [{ say: 'Who\u2019s still with you?', go: () => tent.styles((id_) => { run = begin(dice(), id_); go = 0; keep(); to('camp'); }) }] });
+/** Turns to the next painted scene. The picture stays as it is if it's the same one. */
+function turn(p: Page): void { const same = page?.set === p.set && mode === 'tale'; page = p; if (same) tent.tale(p); else to('tale'); }
+/** On the way to camp something may happen. */
+function onward(): void {
+  const s = run && story(run.story ?? ''); if (!run || !s) { to('camp'); return; } const r = run;
+  turn({ set: s.id, small: 'On the road', title: s.title, text: s.text, can: s.choices.map((c, i) => ({ say: c.say, hint: c.hint, no: !!c.ok && !c.ok(r), go: () => { const was = structuredClone(r), said = answer(r, i); keep(); turn({ set: s.id, title: s.title, text: said, got: different(was, r), can: [{ say: 'Make camp', go: () => to('camp') }] }); } })) });
+}
+const ending = (win: boolean) => turn({ set: win ? 'won' : 'lost', title: win ? camp.words.end : camp.words.lost, text: win ? camp.words.won : camp.words.gone, can: [{ say: 'Set out again', go: setOut }] });
+$('#go').addEventListener('click', () => { go = 0; onward(); }); $('#back3').addEventListener('click', () => to('menu'));
 $('#new').addEventListener('click', () => { const b = $('#new'); if (run && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Lose this run and start again?'; setTimeout(() => { b.dataset.sure = ''; if (mode === 'menu' && run) b.textContent = 'Start again'; }, 3500); return; } b.dataset.sure = ''; setOut(); });
 $('#one').addEventListener('click', () => { $('#menu').hidden = true; $('#pick').hidden = false; }); $('#back').addEventListener('click', () => { $('#menu').hidden = false; $('#pick').hidden = true; });
 $('#play').addEventListener('click', alone);
-$('#again').addEventListener('click', () => { if (solo) { go++; solo.seed++; set(); to('deploy'); } else if (!run) setOut(); else if (sim.winner === 0) to('camp'); else { go++; set(); to('deploy'); } });
-$('#change').addEventListener('click', () => { const alone_ = !!solo; if (!solo && run && sim.winner !== 0) { run = null; keep(); } to('menu'); if (alone_) $('#one').click(); });
-$('#quit').addEventListener('click', () => { paused = false; go++; to(solo ? 'menu' : 'camp'); });
+$('#again').addEventListener('click', () => { if (solo) { go++; solo.seed++; set(); to('deploy'); } else if (!run) ending(true); else if (sim.winner === 0) onward(); else { go++; set(); to('deploy'); } });
+$('#change').addEventListener('click', () => { const alone_ = !!solo; if (!solo && run && sim.winner !== 0) { run = null; keep(); ending(false); return; } to('menu'); if (alone_) $('#one').click(); });
+$('#quit').addEventListener('click', () => { paused = false; go++; to(solo ? 'menu' : 'road'); });
 $('#pause').addEventListener('click', () => pause(!paused)); $('#resume').addEventListener('click', () => pause(false));
 $('#orders').addEventListener('click', () => { note('orders'); watch(false); changed(); });
 addEventListener('resize', resize);
 addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); pause(!paused); } else if (e.key === 'a') { for (const u of mine()) hud.picked.add(u); changed(); } else if (e.key === 'Escape') none('deselect'); else if (e.key === 'v' && mode === 'fight') { watch(!watching); changed(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
-sim = field(run ?? begin(3)); clean(); show(wish && LOOKS[wish] ? wish : id); to('menu');
+dress(); sim = field(run ?? begin(3)); clean(); show(wish && LOOKS[wish] ? wish : id); to('menu');
 
 // ---- the clock
 /** Keeps the picture smooth. A phone that can't keep up gets a softer one instead of a slower one. But phones saving power
@@ -314,7 +335,7 @@ function frame(now: number): void {
   if (plan && finger && !(plan.kind === 'route' && plan.foe)) { const [x, y] = finger, v = cam.span * 0.55 * dt, foot = $('#foot').getBoundingClientRect().top, ex = x < Math.min(34, down[0] - 8) ? -1 : x > Math.max(W - 34, down[0] + 8) ? 1 : 0, ey = y < Math.min(84, down[1] - 8) ? 1 : y > Math.max(foot - 26, down[1] + 8) ? -1 : 0; if (y < foot && (ex || ey)) { cam.x = clamp(cam.x + ex * v, -52, 52); cam.y = clamp(cam.y + ey * v, -92, 92); follow(x, y); } }
   if (goal) { const k = 1 - Math.exp(-dt * 4.5); let far = 0; for (const [q, to_] of Object.entries(goal) as ['x' | 'y' | 'span' | 'tilt', number][]) { cam[q] = lerp(cam[q], to_, k); far = Math.max(far, Math.abs(cam[q] - to_) * (q === 'tilt' ? 60 : 1)); } if (far < 0.05) { Object.assign(cam, goal); goal = null; } }
   else if (watching && led && !paused) lead(dt);
-  if (indoors()) { if (count % 2 === 0) painted.draw(time); } else if (count % every === 0) look?.draw(sim, fx, cam, time, clamp(owed / STEP, 0, 1));
+  if (indoors()) { if (count % 2 === 0) canvas_().draw(time); } else if (count % every === 0) look?.draw(sim, fx, cam, time, clamp(owed / STEP, 0, 1));
   const bare = indoors() || intro > 0; $('#over').style.opacity = bare ? '0' : '1';
   if (look && !bare) over.draw({ sim, cam, picked: hud.picked, plan, time, deploy: mode === 'deploy', watch: watching, clear: clear() });
   if (++count % 10 === 0) { for (const u of hud.picked) if (u.state !== 'ok') hud.picked.delete(u); refresh(); }
@@ -322,4 +343,4 @@ function frame(now: number): void {
 }
 requestAnimationFrame(frame);
 /** A handle for tests. */
-(window as unknown as { __game: unknown }).__game = { cam, hud, notes, get sim() { return sim; }, get mode() { return mode; }, get plan() { return plan; }, get look() { return look; }, get id() { return id; }, get frames() { return count; }, get rate() { return rate; }, get paused() { return paused; }, get watching() { return watching; }, light() { if (looks.gl) { looks.gl.sharp = 0.35; looks.gl.plain = true; } every = 4; resize(); }, flag: (u: Unit) => over.where(u), /** Holds the camera there. */ aim(x: number, y: number, span: number, tilt: number) { goal = null; led = false; watching = tilt < 0.5; document.body.dataset.view = watching ? 'watch' : 'orders'; Object.assign(cam, { x, y, span, tilt }); }, /** The camp as it would be on any night. */ night(step: number, took: string[] = []) { run = begin(5); run.step = step; run.took = took; if (took.length) run.offers = []; to('camp'); }, guests(...ids: string[]) { run!.offers = ids; tent.open(run!); paint(); }, get run() { return run; }, /** Those who came to camp, and where to tap them. */ get visitors() { return painted.spots; }, get intro() { return intro; }, ready, /** Any battle on any map, for a look at it. */ visit(id_: PlaceId, s = 1) { where = id_; solo = { id: id_, seed: s, army: first(size) }; set(); to('deploy'); ready(); }, skip(secs: number) { for (let i = 0; i < secs / STEP; i++) { sim.step(STEP); captain.update(STEP); fx.update(sim, STEP); hear(); } } };
+(window as unknown as { __game: unknown }).__game = { cam, hud, notes, get sim() { return sim; }, get mode() { return mode; }, get plan() { return plan; }, get look() { return look; }, get id() { return id; }, get frames() { return count; }, get rate() { return rate; }, get paused() { return paused; }, get watching() { return watching; }, light() { if (looks.gl) { looks.gl.sharp = 0.35; looks.gl.plain = true; } every = 4; resize(); }, flag: (u: Unit) => over.where(u), /** Holds the camera there. */ aim(x: number, y: number, span: number, tilt: number) { goal = null; led = false; watching = tilt < 0.5; document.body.dataset.view = watching ? 'watch' : 'orders'; Object.assign(cam, { x, y, span, tilt }); }, /** The camp as it would be on any night. */ night(step: number, took: string[] = [], how = 'anvil') { run = begin(5, how); run.path = []; for (run.step = 0; run.step < step; run.step++) run.path.push(run.rows[run.step].indexOf(stop(run))); run.took = took; if (took.length) run.offers = []; to('camp'); }, guests(...ids: string[]) { run!.offers = ids; tent.open(run!); paint(); }, get run() { return run; }, /** Those who came to camp, and where to tap them. */ get visitors() { return painted.spots; }, get intro() { return intro; }, ready, /** Any battle on any map, for a look at it. */ visit(id_: PlaceId, s = 1) { where = id_; solo = { id: id_, seed: s, army: first(size, style) }; set(); to('deploy'); ready(); }, style(v: string) { style = v; }, road() { to('road'); }, /** Any scene: a story by name, or start, won, lost. */ tale(id_: string) { if (id_ === 'start') setOut(); else if (id_ === 'won' || id_ === 'lost') ending(id_ === 'won'); else { run ??= begin(3); run.story = id_; onward(); } }, skip(secs: number) { for (let i = 0; i < secs / STEP; i++) { sim.step(STEP); captain.update(STEP); fx.update(sim, STEP); hear(); } } };

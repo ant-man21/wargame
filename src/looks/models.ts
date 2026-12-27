@@ -141,29 +141,32 @@ export function soldier(k: Kind, cast: Cast, low = false): Mesh {
     sashimono(m, -0.34, 1.9, g ? 2.4 : 1.9);
     return m;
   }
-  const rank = k === 'sword', hat = k === 'spear' ? CLAN : k === 'gun' ? CLAN_D : STRAW; // seen from above a man is his hat, so it shows his side
+  const rank = k === 'sword' || k === 'ranger' || k === 'guard', bow = k === 'bow' || k === 'ranger', hat = k === 'spear' ? CLAN : k === 'gun' ? CLAN_D : STRAW; // seen from above a man is his hat, so it shows his side
   legs(m, rank ? DARK : dead ? '#57506a' : '#e8dcc4', dead ? BONE : rank ? LACQ : CLAN_D, low);
   m.pillar(body, rank ? CLAN_D : CLAN, 0, 0, 0.66, 1.02, [0.37, 0.31], [0.25, 0.2], 8);
   m.pillar(body, CLAN, 0, 0, 0.98, 1.5, [0.25, 0.2], [0.33, 0.23], 8).box(body, rank ? GOLD : WHITE, [0, 1.02, 0], [0.54, 0.08, 0.44]);
   for (const s of [-1, 1]) {
     if (rank) m.box(body, CLAN_D, [0.39 * s, 1.33, 0], [0.15, 0.36, 0.34]);
-    const hand: V = k === 'bow' ? [s < 0 ? -0.34 : 0.12, 1.38, s < 0 ? 0.55 : 0.3] : k === 'sword' ? [0.1 + 0.08 * s, 1.1, 0.38] : [0.26, s < 0 ? 1.25 : 1.05, 0.34];
+    const hand: V = bow ? [s < 0 ? -0.34 : 0.12, 1.38, s < 0 ? 0.55 : 0.3] : k === 'sword' ? [0.1 + 0.08 * s, 1.1, 0.38] : [0.26, s < 0 ? 1.25 : 1.05, 0.34];
     if (low) m.limb(rank ? arm : body, rank ? DARK : WHITE, [0.33 * s, 1.4, 0], hand, 0.1, 0.075);
     else m.limb(rank ? arm : body, rank ? DARK : WHITE, [0.33 * s, 1.4, 0], [(0.33 * s + hand[0]) / 2 + 0.06 * s, 1.18, 0.16], 0.1, 0.085).limb(rank ? arm : body, skin, [(0.33 * s + hand[0]) / 2 + 0.06 * s, 1.18, 0.16], hand, 0.075, 0.07);
   }
   face(1.68, 0.02);
-  if (rank) kabuto(m, 0, 1.79, 0, 1.08, 1);
+  if (k === 'guard') { m.ball(body, dead ? '#5a5468' : WHITE, [0, 1.82, -0.02], [0.25, 0.27, 0.27], 8, 6).pillar(body, dead ? '#5a5468' : WHITE, 0, -0.04, 1.42, 1.72, [0.36, 0.3], [0.2, 0.2], 8).pillar(body, CLAN, 0, -0.01, 1.84, 1.93, 0.275, 0.265, 8); for (const s of [-1, 1]) m.box(body, CLAN, [0.44 * s, 1.24, 0.02], [0.13, 0.62, 0.42]); m.box(body, GOLD, [0, 1.28, 0.24], [0.34, 0.3, 0.05]); }
+  else if (rank) kabuto(m, 0, 1.79, 0, 1.08, 1);
   else m.pillar(body, hat, 0, 0, 1.77, 2.07, 0.47, 0.03, 9).pillar(body, dead ? '#5a5468' : LACQ, 0, 0, 1.755, 1.785, 0.5, 0.49, 9);
   if (k === 'bow') m.pillar(body, CLAN, 0, 0, 1.9, 2.09, 0.27, 0.03, 9);
   if (k === 'spear') m.limb(arm, '#a8703e', [0.26, 0.1, 0.34], [0.26, 3.9, 0.34], 0.034, 0.03, 5).limb(arm, STEEL, [0.26, 3.9, 0.34], [0.26, 4.5, 0.34], 0.07, 0.01, 4).limb(arm, CLAN, [0.26, 3.72, 0.34], [0.26, 3.9, 0.34], 0.07, 0.05, 5);
   if (k === 'sword') m.limb(arm, LACQ, [0.1, 0.95, 0.38], [0.1, 1.28, 0.38], 0.045, 0.045, 5).box(arm, GOLD, [0.1, 1.3, 0.38], [0.17, 0.04, 0.17]).box(arm, STEEL, [0.1, 1.86, 0.36], [0.035, 1.1, 0.1], 0.6);
-  if (k === 'bow') {
+  if (k === 'guard') { m.limb(arm, '#7a2f35', [0.26, 0.2, 0.34], [0.26, 2.9, 0.34], 0.045, 0.04, 5).box(arm, GOLD, [0.26, 2.92, 0.34], [0.16, 0.07, 0.16]).box(arm, STEEL, [0.26, 3.32, 0.38], [0.045, 0.8, 0.2], 0.9).box(arm, STEEL, [0.26, 3.82, 0.5], [0.04, 0.42, 0.18], 0.35); }
+  if (k === 'ranger') m.limb(body, LACQ, [-0.3, 1.12, 0.12], [-0.46, 0.86, -0.62], 0.05, 0.04, 5).limb(body, GOLD, [-0.27, 1.16, 0.2], [-0.24, 1.24, 0.4], 0.045, 0.045, 5);
+  if (bow) {
     const p: V[] = [[-0.34, 0.45, 0.4], [-0.34, 0.95, 0.68], [-0.34, 1.5, 0.76], [-0.34, 2.1, 0.68], [-0.34, 2.65, 0.36]];
     for (let i = 0; i < 4; i++) m.limb(arm, i === 1 ? WHITE : '#8f3d2a', p[i], p[i + 1], 0.04, 0.04, 4);
     m.limb(arm, WHITE, p[0], p[4], 0.012, 0.012, 3).box(body, LACQ, [0.24, 1.25, -0.28], [0.16, 0.55, 0.16]).box(body, WHITE, [0.24, 1.6, -0.28], [0.14, 0.18, 0.14]);
   }
   if (k === 'gun') m.limb(arm, WOOD, [0.26, 0.7, 0.34], [0.26, 1.6, 0.34], 0.07, 0.05, 5).limb(arm, '#3d4250', [0.24, 1.1, 0.4], [0.24, 2.45, 0.4], 0.045, 0.045, 6);
-  sashimono(m, -0.26, 1.2, k === 'sword' ? 1.9 : 1.7);
+  sashimono(m, -0.26, 1.2, rank ? 1.9 : 1.7);
   return m;
 }
 
@@ -189,6 +192,11 @@ function build(k: PropKind): Mesh {
     roof(9, 17, 6, 2.4); for (const s of [-1, 1]) m.limb(body, GOLD, [3.9 * s, 11.5, 0], [4.5 * s, 12.6, 0], 0.3, 0.05, 5);
   } else if (k === 'door') { for (const s of [-1, 1]) { m.box(body, '#7a4c2c', [2.2 * s, 2.5, 0], [4.3, 5.2, 0.5]); for (const y of [0.9, 2.5, 4.1]) m.box(body, LACQ, [2.2 * s, y, 0], [4.36, 0.34, 0.62]); m.ball(body, GOLD, [0.6 * s, 2.5, 0.3], 0.2, 6, 4).ball(body, GOLD, [0.6 * s, 2.5, -0.3], 0.2, 6, 4); } }
   else if (k === 'tower') { m.pillar(body, STONE, 0, 0, -2, 4, [6.4, 6], [4.9, 4.6], 4, Math.PI / 4).box(body, PLASTER, [0, 5.7, 0], [6.6, 3.4, 6]).box(body, LACQ, [0, 6.2, 0], [5, 0.8, 6.1]).box(body, LACQ, [0, 6.2, 0], [6.7, 0.8, 4.4]); roof(7.6, 8.6, 7.8, 1.3); m.box(body, PLASTER, [0, 9.9, 0], [4.2, 2, 3.8]); roof(11, 6, 5.4, 1.6); }
+  else if (k === 'fence') { for (let i = 0; i < 6; i++) { const x = -1.67 + i * 0.667, h = 3.3 + (i % 3) * 0.24; m.pillar(body, i % 2 ? '#a9794a' : '#996a3e', x, 0, -0.8, h, 0.35, 0.33, 6).pillar(body, '#caa06a', x, 0, h, h + 0.7, 0.33, 0.03, 6); } m.box(body, '#7c5230', [0, 1.1, 0.36], [4.02, 0.3, 0.16]).box(body, '#7c5230', [0, 2.5, 0.36], [4.02, 0.3, 0.16]).box(body, '#7c5230', [0, 1.1, -0.36], [4.02, 0.3, 0.16]).box(body, '#7c5230', [0, 2.5, -0.36], [4.02, 0.3, 0.16]); }
+  else if (k === 'fgate') { for (const s of [-1, 1]) m.pillar(body, '#8a5a34', 4.2 * s, 0, -0.8, 6.6, 0.5, 0.44, 8).pillar(body, '#996a3e', 5.4 * s, 0, -0.8, 4.2, 0.4, 0.36, 6); m.box(body, '#8a5a34', [0, 5, 0], [9.6, 0.5, 0.6]).box(body, '#a9794a', [0, 5.9, 0], [9.6, 1.1, 0.24]).box(body, CLAN, [0, 5.9, 0], [3.4, 1.12, 0.3]).box(body, WHITE, [0, 5.9, 0], [1.1, 0.8, 0.36]); m.pillar(body, '#b08a4c', 0, 0, 6.6, 7.9, [7.2, 2.2], [6.4, 0.2], 4, Math.PI / 4); }
+  else if (k === 'lookout') { for (const x of [-1.5, 1.5]) for (const z of [-1.5, 1.5]) m.limb(body, '#8a5a34', [x * 1.25, -0.5, z * 1.25], [x, 6, z], 0.19, 0.16, 5); m.box(body, '#a9794a', [0, 5.8, 0], [4.2, 0.3, 4.2]); for (const s of [-1, 1]) m.box(body, '#996a3e', [2 * s, 6.5, 0], [0.18, 1.2, 4.1]).box(body, CLAN, [0, 6.5, 2.02 * s], [4.1, 1.1, 0.14]); for (const x of [-1.6, 1.6]) for (const z of [-1.6, 1.6]) m.limb(body, '#8a5a34', [x, 6, z], [x, 8.8, z], 0.1, 0.1, 4); m.pillar(body, '#b08a4c', 0, 0, 8.6, 10.6, [3.9, 3.9], [0.3, 0.3], 4, Math.PI / 4); for (const y of [1.6, 3, 4.4]) m.box(body, '#7c5230', [0, y, 1.85 - y * 0.05], [1, 0.12, 0.12]); }
+  else if (k === 'shrine') { m.box(body, STONE, [0, 0.3, 0], [11, 1.4, 9]).box(body, '#8d8f98', [0, 0.1, 5.2], [3.6, 0.7, 1.6]); for (const x of [-4, -1.4, 1.4, 4]) m.pillar(body, '#d8402c', x, 3.2, 1, 4.6, 0.24, 0.22, 8); m.box(body, PLASTER, [0, 2.8, -0.6], [8.2, 3.7, 5.4]).box(body, '#d8402c', [0, 4.5, -0.6], [8.5, 0.4, 5.7]).box(body, LACQ, [0, 2.6, 2.14], [2.6, 3, 0.12]); for (const x of [-2.9, 2.9]) m.box(body, '#b98d5a', [x, 2.7, 2.14], [1.8, 1.9, 0.12]); roof(4.9, 13.5, 11.5, 3, '#4d5a5a'); for (const s of [-1, 1]) m.limb(body, GOLD, [4.6 * s, 7.9, 0.5], [5.6 * s, 9.5, 1.1], 0.18, 0.12, 5).limb(body, GOLD, [4.6 * s, 7.9, -0.5], [5.6 * s, 9.5, -1.1], 0.18, 0.12, 5); m.limb(body, '#e8dcc0', [-3.4, 4.3, 3.5], [3.4, 4.3, 3.5], 0.22, 0.22, 6); }
+  else if (k === 'cart') { for (const s of [-1, 1]) m.limb(body, LACQ, [1.12 * s, 0.8, 0], [1.3 * s, 0.8, 0], 0.82, 0.82, 10).limb(body, WOOD, [0.8 * s, 0.95, 1], [0.6 * s, 0.35, 3.3], 0.09, 0.07, 5); m.box(body, '#a9794a', [0, 1.05, 0], [2.1, 0.24, 3.2]); for (const [x, y, z] of [[-0.5, 1.6, -0.8], [0.5, 1.6, -0.8], [0, 1.6, 0.35], [0, 2.4, -0.4]]) m.pillar(body, '#e3c790', x, z, y - 0.45, y + 0.45, 0.46, 0.46, 8).pillar(body, '#8a6a3a', x, z, y - 0.08, y + 0.08, 0.48, 0.48, 8); }
   else if (k === 'tent') { m.pillar(body, WHITE, 0, 0, 0, 1.5, [2.9, 3.5], [2.45, 3], 4, Math.PI / 4).pillar(body, CLAN, 0, 0, 1.5, 2, [2.5, 3.05], [1.9, 2.5], 4, Math.PI / 4).pillar(body, WHITE, 0, 0, 2, 3.3, [1.9, 2.5], [0.1, 1.6], 4, Math.PI / 4).pillar(body, '#4a3a30', 0, 2.28, 0, 1.7, [0.75, 0.3], [0.1, 0.1], 4, Math.PI / 4).limb(body, WOOD, [0, 2.8, 1.2], [0, 3.9, 1.35], 0.08, 0.06, 5).limb(body, WOOD, [0, 2.8, -1.2], [0, 3.9, -1.35], 0.08, 0.06, 5); }
   else if (k === 'maku') { // the striped curtain round a general's camp
     for (let i = 0; i < 8; i++) { const x = -4.4 + i * 1.26, z = 0.16 * Math.sin(i * 1.9); m.box(body, i % 2 ? CLAN : WHITE, [x, 1.45, z], [1.28, 2.3, 0.08]); if (i % 2 === 0 && i) m.ball(body, CLAN, [x, 1.6, z], [0.4, 0.4, 0.1], 8, 4); }

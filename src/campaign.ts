@@ -10,14 +10,16 @@ export type Campaign = {
   looks: LookId[];
   unit: Record<Kind, string>;
   skill: Record<Kind, string>;
-  words: { title: string; story: string; end: string; lost: string };
+  words: { title: string; story: string; end: string; lost: string; /** The first scene and the two last ones: a title and a few lines. */ start: [string, string]; won: string; gone: string };
 };
 
 export const JAPAN: Campaign = {
   name: 'Japan',
   looks: ['print'], // pixel still works: open the page with ?look=pixel
-  unit: { spear: 'Spears', sword: 'Samurai', bow: 'Archers', gun: 'Matchlocks', horse: 'Cavalry', general: 'Captain', giant: 'Oni' },
-  skill: { spear: 'Spear wall', sword: 'Banzai', bow: 'Fire arrows', gun: 'Fast volley', horse: 'Charge', general: 'Rally', giant: 'Roar' },
-  words: { title: 'The road to the castle', story: 'Five battles, then the castle. The men you lose stay lost, so look after them.', end: 'The castle is yours', lost: 'The road ends here' },
+  unit: { spear: 'Spears', guard: 'Naginata', sword: 'Samurai', bow: 'Archers', ranger: 'Yumi samurai', gun: 'Matchlocks', horse: 'Cavalry', general: 'Captain', giant: 'Oni' },
+  skill: { spear: 'Spear wall', guard: 'Push', sword: 'Banzai', bow: 'Fire arrows', ranger: 'Draw swords', gun: 'Fast volley', horse: 'Charge', general: 'Rally', giant: 'Roar' },
+  words: { title: 'The road to the castle', story: 'Five battles, then the castle. The men you lose stay lost, so look after them.', end: 'The castle is yours', lost: 'The road ends here',
+    start: ['They took it in a night', 'The castle was yours until yesterday. You got out with what you could carry and whoever could walk. It\u2019s a long road back, and they\u2019re standing on all of it.'],
+    won: 'You\u2019re standing where you stood before all this, with a different army. Somebody has already started on the roof.', gone: 'There aren\u2019t enough of you left to call it an army. The castle will still be there in spring.' },
 };
 export const LOOKS: Record<LookId, string> = { print: 'Woodblock', pixel: 'Pixel', yokai: 'Yokai', diorama: 'Miniature' };

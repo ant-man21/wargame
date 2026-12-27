@@ -53,12 +53,14 @@ export class Captain {
         if (near < 30 && !u.rest) sim.skill(u);
         continue;
       }
-      if (shoots(u.kind)) {
+      if (shoots(u.kind) && !(u.kind === 'ranger' && u.on)) {
         const t = foes.reduce((b, f) => (dist(at(f), at(u)) < dist(at(b), at(u)) ? f : b));
         if (u.foe !== t || u.order !== 'attack') sim.attack(u, t);
-        if (!u.rest && near < s.range! * 0.8) sim.skill(u);
+        if (!u.rest && near < (u.kind === 'ranger' ? 14 : s.range! * 0.8)) sim.skill(u);
         continue;
       }
+      // told to take a place: half of them go straight for it
+      const g = sim.goal; if (g.kind === 'keep' && u.id % 2 && near > 14 && sim.time > 25) { if (Math.hypot(u.cx - g.x, u.cy - g.y) > 6 && (u.order !== 'move' || Math.hypot(u.tx - g.x, u.ty - g.y) > 9)) sim.go({ u, x: g.x, y: g.y, f: up * Math.PI / 2, cols: u.cols }); continue; }
       // foot: come on together, then each picks a fight
       if (stage === 0) {
         const line = this.side ? Math.max(...foes.map((f) => f.cy)) + 34 : Math.min(...foes.map((f) => f.cy)) - 34;

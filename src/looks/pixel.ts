@@ -27,7 +27,7 @@ const W = 46, H = 46, CX = 21, BY = 34; // sprite box and where the feet are
 const line = (p: Px, x0: number, y0: number, x1: number, y1: number, c: string, w = 1) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) p.rect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), w, w, c); };
 
 function hat(p: Px, kind: Kind, v: View, x: number, y: number, c: (typeof CLAN)[0]): void {
-  if (kind === 'sword' || kind === 'horse' || kind === 'general') { // helmet with a crest
+  if (kind === 'sword' || kind === 'horse' || kind === 'general' || kind === 'guard' || kind === 'ranger') { // helmet with a crest
     p.rect(x - 4, y, 9, 2, c.d); p.rect(x - 3, y - 3, 7, 4, LACQ); p.rect(x - 2, y - 4, 5, 1, LACQ); p.rect(x - 2, y - 3, 2, 1, '#6a5f86');
     if (v !== 'n') p.rect(x - 1, y - 2, 3, 1, GOLD);
     const k = kind === 'general' ? 2 : 0;
@@ -41,8 +41,8 @@ function hat(p: Px, kind: Kind, v: View, x: number, y: number, c: (typeof CLAN)[
 function weapon(p: Px, kind: Kind, v: View, q: Arm, x: number, y: number): void {
   const low = q === 'low' || q === 'hit' || q === 'back', ext = q === 'hit' ? 4 : q === 'back' ? -4 : 0;
   if (q === 'cheer') y -= 5;
-  if (kind === 'spear' || kind === 'horse' || kind === 'general') {
-    const L = kind === 'spear' ? 17 : 14;
+  if (kind === 'spear' || kind === 'guard' || kind === 'horse' || kind === 'general') {
+    const L = kind === 'spear' || kind === 'guard' ? 17 : 14;
     if (!low) { line(p, x + 5, y + 4, x + 5, y - L, WOOD); p.rect(x + 5, y - L - 3, 1, 3, STEEL); }
     else if (v === 'e') { line(p, x - 3 + ext, y + 1, x + L + ext, y - 1, WOOD); p.rect(x + L + ext, y - 1, 4, 1, STEEL); }
     else if (v === 'n') { line(p, x + 4, y + 2, x + 3, y - L + 4 - ext, WOOD); p.rect(x + 3, y - L + 1 - ext, 1, 3, STEEL); }
@@ -51,7 +51,7 @@ function weapon(p: Px, kind: Kind, v: View, q: Arm, x: number, y: number): void 
     if (q === 'hit') { if (v === 'e') { line(p, x + 3, y, x + 11, y + 2, STEEL); p.rect(x + 9, y - 4, 2, 2, STEEL); } else if (v === 'n') line(p, x + 3, y - 2, x + 7, y - 9, STEEL); else line(p, x - 3, y + 1, x - 8, y + 6, STEEL); }
     else if (q === 'back') { const s = v === 's' ? 1 : -1; line(p, x + 2 * s, y - 7, x + 9 * s, y - 13, STEEL); p.rect(x + 2 * s, y - 7, 2, 2, GOLD); }
     else { const s = v === 's' ? -1 : 1; line(p, x + 4 * s, y - 1, x + 7 * s, y - 9, STEEL); p.rect(x + 4 * s, y - 1, 1, 1, GOLD); line(p, x - 5 * s, y + 1, x - 6 * s, y + 4, LACQ); }
-  } else if (kind === 'bow') {
+  } else if (kind === 'bow' || kind === 'ranger') {
     const s = v === 's' ? 1 : -1, b = x + (v === 'e' ? 5 : 5 * s), o = v === 'e' ? 1 : s;
     p.rect(b, y - 8, 1, 3, '#a8482f'); p.rect(b + o, y - 5, 1, 7, '#a8482f'); p.rect(b, y + 2, 1, 3, '#a8482f'); if (q === 'low' && v === 'e') { line(p, b - 3, y - 2, b + 4, y - 3, WOOD); p.rect(b + 4, y - 3, 2, 1, STEEL); } else if (low) p.rect(b - 2 * o, y - 3, 1, 2, CREAM);
   } else if (kind === 'gun') {
@@ -62,7 +62,7 @@ function weapon(p: Px, kind: Kind, v: View, q: Arm, x: number, y: number): void 
 }
 /** Shoulders up: shared by men on foot and in the saddle. (x, y) is the belt. */
 function torso(p: Px, kind: Kind, v: View, q: Arm, x: number, y: number, c: (typeof CLAN)[0]): void {
-  const rank = kind === 'sword' || kind === 'horse' || kind === 'general', back = v === 'n';
+  const rank = kind === 'sword' || kind === 'guard' || kind === 'ranger' || kind === 'horse' || kind === 'general', back = v === 'n';
   if (!back) weapon(p, kind, v, q, x, y - 3);
   p.rect(x - 3, y - 6, 7, 6, c.c); p.rect(x - 3, y - 6, 2, 5, c.l); p.rect(x + 2, y - 5, 2, 5, c.d); p.rect(x - 3, y - 1, 7, 1, rank ? GOLD : CREAM); p.rect(x - 3, y - 4, 7, 1, c.d);
   const sleeve = rank ? c.d : CREAM, high = q === 'cheer' || (q === 'back' && kind === 'sword');
@@ -75,7 +75,7 @@ function torso(p: Px, kind: Kind, v: View, q: Arm, x: number, y: number, c: (typ
   if (back) weapon(p, kind, v, q, x, y - 3);
 }
 function man(kind: Kind, side: number, v: View, frame: string): Sprite {
-  const p = new Px(W, H), c = CLAN[side], rank = kind === 'sword', { leg: k = 0, bob = 0, arm = 'up', kneel = false, lean = 0 } = FRAMES[frame];
+  const p = new Px(W, H), c = CLAN[side], rank = kind === 'sword' || kind === 'guard' || kind === 'ranger', { leg: k = 0, bob = 0, arm = 'up', kneel = false, lean = 0 } = FRAMES[frame];
   const tx = v === 'e' ? -lean : 0, ty = v === 'e' ? 0 : v === 'n' ? Math.sign(lean) : -Math.sign(lean) * 0.5;
   if (kind === 'horse' || kind === 'general') {
     const [a, b, d] = tone(kind === 'general' ? '#f3e8dc' : '#9a5c38', 1.1), mane = kind === 'general' ? '#c9b6a4' : '#3f2a2c', y = BY - bob, moving = /^(walk|low)/.test(frame), n = moving ? +frame.slice(-1) : 0;

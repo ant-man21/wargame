@@ -9,10 +9,10 @@ export type Season = 'spring' | 'summer' | 'autumn' | 'snow' | 'dusk';
 export type Hill = { x: number; y: number; r: number; h: number; flat?: number };
 export type Spot2 = { x: number; y: number; r: number };
 /** A way over the river or through the wall, `w` metres wide. `hp`: it's a shut gate, and this is how much beating it takes. */
-export type Gap = { x: number; w: number; hp: number };
+export type Gap = { x: number; w: number; hp: number; /** When the men it belongs to last walked through. */ ajar?: number };
 /** A wavy line: y = at + slope x + a sin(x/p + q) + b sin(x/pb + qb). */
 export type Wave = { at: number; slope: number; a: number; p: number; q: number; b: number; pb: number; qb: number };
-export type PropKind = 'pine' | 'snowpine' | 'sakura' | 'maple' | 'oak' | 'rock' | 'torii' | 'house' | 'flag' | 'stake' | 'lantern' | 'bridge' | 'paddy' | 'wall' | 'gate' | 'door' | 'tower' | 'tent' | 'maku' | 'fire' | 'rack' | 'barrel' | 'steed' | 'castle' | 'fuji' | 'ridge';
+export type PropKind = 'pine' | 'snowpine' | 'sakura' | 'maple' | 'oak' | 'rock' | 'torii' | 'house' | 'flag' | 'stake' | 'lantern' | 'bridge' | 'paddy' | 'wall' | 'gate' | 'door' | 'fence' | 'fgate' | 'lookout' | 'shrine' | 'cart' | 'tower' | 'tent' | 'maku' | 'fire' | 'rack' | 'barrel' | 'steed' | 'castle' | 'fuji' | 'ridge';
 /** What stands about. `s` is size, `v` picks a variant, `h` is how high it stands if not on the ground. */
 export type Prop = { kind: PropKind; x: number; y: number; s: number; f: number; v: number; side?: 0 | 1; h?: number };
 export type Land = {
@@ -32,6 +32,8 @@ export type Land = {
   road: { at: number; a: number; p: number; q: number };
   /** A castle wall from side to side at this y. */
   wall: number | null;
+  /** Whose wall it is. They can open the gates, and shoot from behind it. */
+  holder: 0 | 1;
   /** Bridges, or gates and breaches. */
   gaps: Gap[];
   props: Prop[];
@@ -93,6 +95,6 @@ export const barY = (x: number) => land.wall ?? streamY(x);
 export const thick = (x: number) => (land.wall !== null ? 1.5 : land.stream ? land.stream.w * lean(x) : 0);
 
 /** How wide a thing is to a man walking round it. 0: he walks through. */
-const ROUND: Partial<Record<PropKind, number>> = { pine: 0.5, snowpine: 0.5, sakura: 0.5, maple: 0.5, oak: 0.5, house: 3.2, tent: 2.4, tower: 3.4, fire: 0.9 };
+const ROUND: Partial<Record<PropKind, number>> = { pine: 0.5, snowpine: 0.5, sakura: 0.5, maple: 0.5, oak: 0.5, house: 3.2, tent: 2.4, tower: 3.4, lookout: 1.8, shrine: 4.6, cart: 1.6, fire: 0.9 };
 /** Props a man walks round. */
 export const solid = (): Spot2[] => land.props.flatMap((p) => { const r = p.kind === 'rock' ? 0.9 * p.s : (ROUND[p.kind] ?? 0) * (p.kind === 'house' || p.kind === 'tent' ? p.s : 1); return r && Math.abs(p.x) < FIELD.x + 2 && p.y > FIELD.south && p.y < FIELD.north ? [{ x: p.x, y: p.y, r }] : []; });

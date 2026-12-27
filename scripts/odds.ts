@@ -1,20 +1,22 @@
 // Plays battles and whole runs with different kinds of player, and says who wins. No drawing.
 //   node scripts/odds.ts run 12 one 0            twelve runs, from seed 0: how far each got
 //   node scripts/odds.ts village 12 one 0 3      one battle twelve times, as the fourth of a run (without the last number: where it usually comes)
-//   players: one (one order every five seconds), owner (how the owner fought at first), stand (the same, but the spears don't move), nothing, charge
+//   a style as another word plays that army: anvil, rush, rain, wall
+//   players: way (an order every 2.6 seconds, the way that army wants it), one (one order every five seconds), owner (how the owner fought at first), stand (the same, but the spears don't move), nothing, charge
 import { BATTLES, battle, host } from '../src/battles.ts';
 import { Captain } from '../src/captain.ts';
 import { barY, land, thick } from '../src/land.ts';
 import { type PlaceId, place } from '../src/places.ts';
-import { GRADE, MIGHT, type Run, begin, field, join, men, offer, roll, split, stand, take, won } from '../src/run.ts';
+import { GRADE, MIGHT, ARMIES, type Run, answer, begin, choose, field, join, men, next, odds, roll, split, stand, take, ways, won } from '../src/run.ts';
 import { Sim, type Unit } from '../src/sim.ts';
+import { story } from '../src/stories.ts';
 import { shoots } from '../src/units.ts';
 
 const [what = 'run', count = '8', who = 'one', start = '0', step = ''] = process.argv.slice(2), n = +count, from = +start;
 const d = (a: Unit, b: Unit) => Math.hypot(a.cx - b.cx, a.cy - b.cy), near = (u: Unit, foes: Unit[]) => foes.reduce((b, f) => (d(u, f) < d(u, b) ? f : b));
 /** Seconds of battle between the orders of somebody playing with one finger. */
 const THUMB = 5;
-let thumb = 0, eager = 0;
+let thumb = 0, eager = 0, holding = false;
 type Play = (s: Sim, mine: Unit[], foes: Unit[]) => void;
 
 /** They stand and wait for you: shoot first, then the spears, then the rest, and the horses at whoever shoots. */
@@ -53,8 +55,21 @@ const players: Record<string, Play> = {
   // the same, but the spears stay where they are as long as anybody is coming to them
   stand: (s, mine, foes) => players.owner(s, foes.every((f) => f.post) || eager > 50 ? mine : mine.filter((u) => u.kind !== 'spear'), foes),
 };
+/** Swords and naginatas go at them, archers with swords draw when it gets close, spears stand, and horses look for backs and bows. */
+players.way = (s, mine, foes) => {
+  if (s.time < thumb) return; thumb = s.time + 2.6; const idle = (u: Unit) => !u.foe || u.foe.state !== 'ok', posted = foes.every((f) => f.post), g = s.goal, home = g.kind === 'keep' || g.kind === 'hold' || !!holding;
+  const skill = mine.find((u) => !u.rest && !u.on && u.kind !== 'spear' && (u.kind === 'ranger' ? u.near < 13 : u.kind === 'general' ? s.units.some((v) => !v.side && v.state === 'rout') : u.kind === 'bow' || u.kind === 'gun' ? u.near < 34 : u.near < 9 && !idle(u))); if (skill && s.rand() < 0.7) { s.skill(skill); return; }
+  const drawn = mine.find((u) => u.kind === 'ranger' && u.on && idle(u)); if (drawn) { s.attack(drawn, near(drawn, foes)); return; }
+  const shooter = mine.find((u) => shoots(u.kind) && idle(u) && u.near < 75); if (shooter) { s.attack(shooter, near(shooter, foes)); return; }
+  if (posted && s.time < 26 && mine.some((u) => shoots(u.kind))) return; // let them shoot first
+  if (g.kind === 'head') { const lord = foes.find((f) => f.kind === 'general'), h = mine.find((u) => (u.kind === 'horse' || u.kind === 'sword') && u.foe !== lord && s.time > 34 && u.contact < 0.1); if (lord && h) { s.attack(h, lord); return; } }
+  const far = home ? 30 : 95, foot = mine.filter((u) => (u.kind === 'sword' || u.kind === 'guard' || u.kind === 'giant') && idle(u) && u.near < far).sort((a, b) => a.near - b.near)[0]; if (foot) { s.attack(foot, near(foot, foes)); return; }
+  const h = mine.find((u) => u.kind === 'horse' && idle(u) && u.near < 70); if (h && foes.some((f) => f.contact > 0.1)) { s.attack(h, near(h, foes.filter((f) => shoots(f.kind) || f.contact > 0.1))); return; }
+  if (g.kind === 'take' && !foes.some((f) => Math.hypot(f.cx - g.x, f.cy - g.y) < g.r + f.r)) { const u = mine.filter((q) => !shoots(q.kind) && q.contact < 0.05 && Math.hypot(q.cx - g.x, q.cy - g.y) > 7).sort((a, b) => b.men.length - a.men.length)[0]; if (u) { s.follow(u, [{ x: g.x, y: g.y }], null); return; } }
+  const spear = mine.filter((u) => u.kind === 'spear' && idle(u) && u.contact < 0.05).sort((a, b) => a.near - b.near)[0]; if (spear && (posted || eager > 14) && !home) s.attack(spear, near(spear, foes));
+};
 /** What a sensible person does with their army first. `whole` as the last word: never splits the spears. */
-const whole = process.argv.includes('whole'), sides = (id: string) => id === 'forest' || id === 'raid';
+const style = ARMIES.find((q) => process.argv.includes(q.id))?.id ?? 'anvil', whole = process.argv.includes('whole'), sides = (id: string) => id === 'forest' || id === 'raid';
 const share = (run: Run, id: string) => { while (run.army.filter((q) => q.kind === 'spear').length > 1) join(run, 'spear'); if (whole) return; if (id === 'bridges') split(run, 'spear'); if (sides(id)) { split(run, 'spear'); split(run, 'spear'); } };
 /** And before Begin: at a river, stand at the bridges; in the woods, watch both sides. */
 function ready(s: Sim, id: string): void {
@@ -66,6 +81,7 @@ function ready(s: Sim, id: string): void {
 }
 const play = players[who]; let spent = 0, steps = 0;
 function fight(s: Sim, id: string): void {
+  holding = id === 'hill' || id === 'bridges';
   ready(s, id); const c = new Captain(s, 1); s.deploy = false; s.time = 0; thumb = 5; eager = 0; let t = 0;
   while (s.winner === null && s.time < 420) {
     const a = performance.now(); s.step(1 / 30); spent += performance.now() - a; steps++;
@@ -75,26 +91,28 @@ function fight(s: Sim, id: string): void {
 }
 const stuck = (s: Sim) => { if (s.winner === null) console.log(`  never ended: goal ${s.taken.toFixed(0)}; ${s.units.filter((u) => u.men.length && u.state !== 'gone').map((u) => `${u.side ? 'their' : 'your'} ${u.kind} ${u.men.length} ${u.state} ${u.order}${u.post ? ' post' : ''} at ${u.cx.toFixed(0)},${u.cy.toFixed(0)}`).join('; ')}`); };
 
+const LIKES: Record<string, string[]> = { anvil: ['captain', 'spears', 'farmers', 'smith', 'ronin'], rush: ['ronin', 'smith', 'captain', 'drill', 'monks', 'yumi'], rain: ['yumi', 'fletcher', 'smith', 'captain', 'monks'], wall: ['monks', 'smith', 'captain', 'yumi', 'drill'] };
 if (what === 'run') {
   const got: number[] = [];
   for (let i = from; i < from + n; i++) {
-    const run: Run = begin(i + 1), tale: string[] = [];
-    while (run.step < run.road.length) {
-      const best = ['captain', 'spears', 'farmers', 'ronin', 'healer', 'smith', 'drill', 'hunters', 'fletcher', 'herd', 'guns'].find((o) => run.offers.includes(o))!; take(run, best);
-      const id = run.road[run.step]; share(run, id); const had = men(run), s = field(run); fight(s, id); stuck(s); tale.push(`${id} ${had}v${s.units.reduce((k, u) => k + u.side * u.total, 0)} ${s.winner === 0 ? 'won' : 'LOST'} ${s.time.toFixed(0)}s left ${s.count(0)}`);
+    const run: Run = begin(i + 1, style), road: string[] = []; let k = i;
+    while (run.step < run.rows.length) {
+      const s0 = story(run.story ?? ''); if (s0) { let c = k++ % s0.choices.length; while (s0.choices[c].ok && !s0.choices[c].ok!(run)) c = (c + 1) % s0.choices.length; answer(run, c); }
+      take(run, [...LIKES[style], ...run.offers].find((o) => run.offers.includes(o))!); choose(run, ways(run)[k % ways(run).length]);
+      const id = next(run).id; share(run, id); const had = men(run), edge = odds(run), s = field(run); fight(s, id); stuck(s); road.push(`${id} ${had}v${s.units.reduce((q, u) => q + u.side * u.total, 0)}${edge === 1 ? '' : ` x${edge.toFixed(2)}`} ${s.winner === 0 ? 'won' : 'LOST'} ${s.time.toFixed(0)}s left ${s.count(0)}`);
       if (s.winner !== 0) break; won(run, s);
     }
-    got.push(run.step); console.log(`  run ${i + 1}: ${tale.join(' | ')}`);
+    got.push(run.step); console.log(`  run ${i + 1}: ${road.join(' | ')}`);
   }
-  console.log(`${who} won ${(got.reduce((a, b) => a + b, 0) / n).toFixed(1)} battles a run; ${got.filter((g) => g === 6).length} of ${n} took the castle; ${[1, 2, 3, 4, 5, 6].map((k) => `${got.filter((g) => g >= k).length} past ${k}`).join(', ')}`);
-} else for (const b of what === 'all' ? BATTLES : [battle(what as PlaceId)]) {
-  let w = 0, secs = 0, left = 0, theirs = 0; const at = step ? +step : b.id === 'meadow' ? 0 : b.id === 'castle' ? 5 : 2;
+  console.log(`${style} ${who} won ${(got.reduce((a, b) => a + b, 0) / n).toFixed(1)} battles a run; ${got.filter((g) => g === 6).length} of ${n} took the castle; ${[1, 2, 3, 4, 5, 6].map((k) => `${got.filter((g) => g >= k).length} past ${k}`).join(', ')}`);
+} else for (const b of what === 'all' ? BATTLES : what.split(',').map((q) => battle(q as PlaceId))) {
+  let w = 0, secs = 0, left = 0, theirs = 0, wins = 0; const at = step && +step >= 0 ? +step : b.id === 'meadow' ? 0 : b.id === 'castle' ? 5 : 2;
   for (let i = from; i < from + n; i++) {
-    const run = begin(i + 1); if (at) { take(run, run.offers.find((o) => offer(o).kind === 'spear') ?? run.offers[0]); }
+    const run = begin(i + 1, style); for (let k = 0; k < at; k++) for (const s of run.army) s.men = Math.round(s.men * 1.09); // what a run usually brings in
     share(run, b.id);
     place(b.id, i * 10 + at, at); const s = new Sim(stand(run.army, run), host(b, MIGHT[at], GRADE[at]), i + 1, b.goal()); fight(s, b.id); stuck(s);
-    if (s.winner === 0) w++; secs += s.time; left += s.count(0); theirs += s.count(1);
-    if (n < 3) console.log(`  ${roll(run.army)}; they were ${s.units.filter((u) => u.side).map((u) => `${u.kind}${u.total}`).join(' ')}`);
+    if (s.winner === 0) { w++; wins += s.count(0); } secs += s.time; left += s.count(0); theirs += s.count(1);
+    if (n < 3) console.log(`  ${roll(run.army)}; they were ${s.units.filter((u) => u.side).map((u) => `${u.kind}${u.total}-${u.kills}`).join(' ')}; yours killed ${s.units.filter((u) => !u.side).map((u) => `${u.kind}${u.kills}`).join(' ')}`);
   }
-  console.log(`${b.id.padEnd(8)} ${(who + (whole ? ' whole' : '')).padEnd(12)} step ${at}  wins ${String(w).padStart(2)} of ${n}   ${String(Math.round(secs / n)).padStart(3)}s   your men left ${String(Math.round(left / n)).padStart(4)}   theirs ${String(Math.round(theirs / n)).padStart(4)}   a step takes ${(spent / steps).toFixed(1)}ms`);
+  console.log(`${b.id.padEnd(9)} ${style.padEnd(5)} ${(who + (whole ? ' whole' : '')).padEnd(9)} step ${at}  wins ${String(w).padStart(2)} of ${n}   ${String(Math.round(secs / n)).padStart(3)}s   your men left ${String(Math.round(left / n)).padStart(4)} (${String(Math.round(wins / (w || 1))).padStart(4)} when won)   theirs ${String(Math.round(theirs / n)).padStart(4)}   a step takes ${(spent / steps).toFixed(1)}ms`);
 }

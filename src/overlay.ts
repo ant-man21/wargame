@@ -48,7 +48,7 @@ export class Overlay {
   draw(s: Seen): void {
     const c = this.c, f = FACE[this.id]; c.setTransform(this.d, 0, 0, this.d, 0, 0); c.clearRect(0, 0, this.w, this.h); c.lineJoin = c.lineCap = 'round';
     if (s.deploy) this.border(f.ink, f.pick);
-    if (!s.watch && s.sim.goal.kind === 'take' && s.sim.winner === null) this.aim(s.sim.goal, s.sim.taken, f.ink, f.pick, f.you);
+    const goal = s.sim.goal; if (!s.watch && (goal.kind === 'take' || goal.kind === 'keep') && s.sim.winner === null) this.aim(goal, s.sim.taken / (goal.kind === 'keep' ? goal.lose : goal.secs), f.ink, goal.kind === 'keep' ? f.you : f.pick, goal.kind === 'keep' ? f.them : f.you);
     // everybody's orders stay on the map, faintly, so you know what you told them
     if (!s.watch) for (const u of s.sim.units) if (u.side === 0 && u.state === 'ok' && u.men.length && !s.picked.has(u)) {
       if (u.order === 'move') this.brush([{ x: u.cx, y: u.cy }, { x: u.tx, y: u.ty }, ...u.path], f.pick, 3.5, true, 0.6);
@@ -104,11 +104,11 @@ export class Overlay {
     for (const [col, w] of [[FACE[this.id].ink, 7], [colour, 4]] as const) { c.beginPath(); c.ellipse(x, y, Math.abs(x1 - x) * k, Math.max(8, Math.abs(y1 - y)) * k, 0, 0, 7); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
   }
   /** The place you have to take, and how much of the time you've had it. */
-  private aim(g: { x: number; y: number; r: number; secs: number }, had: number, ink: string, colour: string, mine: string): void {
+  private aim(g: { x: number; y: number; r: number }, had: number, ink: string, colour: string, mine: string): void {
     const c = this.c, round = (part: number, r: number) => { c.beginPath(); const n = Math.ceil(44 * part); for (let i = 0; i <= n; i++) { const a = Math.PI / 2 - (i / n) * part * Math.PI * 2, [x, y] = this.p(g.x + Math.cos(a) * r, g.y + Math.sin(a) * r); if (i) c.lineTo(x, y); else c.moveTo(x, y); } };
     round(1, g.r); c.globalAlpha = 0.16; c.fillStyle = colour; c.fill(); c.globalAlpha = 1;
     c.setLineDash([10, 8]); for (const [col, w] of [[ink, 6], [colour, 3]] as const) { c.strokeStyle = col; c.lineWidth = w; c.stroke(); } c.setLineDash([]);
-    if (had > 0) { round(Math.min(1, had / g.secs), g.r); for (const [col, w] of [[ink, 10], [mine, 7]] as const) { c.strokeStyle = col; c.lineWidth = w; c.stroke(); } }
+    if (had > 0) { round(Math.min(1, had), g.r); for (const [col, w] of [[ink, 10], [mine, 7]] as const) { c.strokeStyle = col; c.lineWidth = w; c.stroke(); } }
   }
   /** Before it starts, you may stand this side of the line. */
   private border(ink: string, colour: string): void {

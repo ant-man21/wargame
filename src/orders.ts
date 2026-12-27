@@ -20,7 +20,7 @@ const nearest = (p: Pt, foes: Unit[]) => foes.reduce<Unit | null>((b, u) => (!b 
 /** A line drawn on the ground. Foot and guns take the line with horses on its ends, bows stand behind them, and the general behind everybody. */
 export function drawn(units: Unit[], path: Pt[], foes: Unit[]): Spot[] {
   if (!units.length || path.length < 2) return [];
-  const of = (...k: Unit['kind'][]) => units.filter((u) => k.includes(u.kind)), foot = of('spear', 'sword', 'gun', 'giant'), horses = of('horse').sort((p, q) => p.cx - q.cx), bows = of('bow'), lead = of('general');
+  const of = (...k: Unit['kind'][]) => units.filter((u) => k.includes(u.kind)), foot = of('spear', 'guard', 'sword', 'gun', 'giant'), horses = of('horse').sort((p, q) => p.cx - q.cx), bows = of('bow', 'ranger'), lead = of('general');
   const front = foot.length ? foot : bows.length ? bows : horses.length ? horses : lead, spots = line(front === horses ? horses : [...front, ...horses], path, foes);
   if (!spots.length) return [];
   const x = spots.reduce((n, s) => n + s.x, 0) / spots.length, y = spots.reduce((n, s) => n + s.y, 0) / spots.length, c = spots.reduce((n, s) => n + Math.cos(s.f), 0), q = spots.reduce((n, s) => n + Math.sin(s.f), 0), l = Math.hypot(c, q) || 1;

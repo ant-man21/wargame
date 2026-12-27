@@ -66,7 +66,9 @@ export type Muster = { kind: Kind; x: number; y: number; men?: number; wave?: 1 
   /** Seconds into the battle that they turn up. */
   at?: number };
 /** What wins it besides beating everybody: lasting so long, or having a place to yourself for so long. */
-export type Goal = { kind: 'rout' } | { kind: 'hold'; secs: number } | { kind: 'take'; x: number; y: number; r: number; secs: number };
+export type Goal = { kind: 'rout' } | { kind: 'hold'; secs: number } | { kind: 'take'; x: number; y: number; r: number; secs: number }
+  /** Last `secs`, and don't let them have the place to themselves for `lose`. Or get their general. */
+  | { kind: 'keep'; x: number; y: number; r: number; secs: number; lose: number } | { kind: 'head' };
 
 /** Seconds in one step of the battle. */
 export const STEP = 1 / 30;
@@ -89,7 +91,7 @@ export class Sim {
   /** Before BEGIN: you may move your men about, nobody fights. */
   deploy = true;
   goal: Goal;
-  /** Seconds you've had the place to yourself. */
+  /** Seconds you've had the place to yourself. When it's yours to keep: seconds they have. */
   taken = 0;
   /** Bridges, breaches, and gates with what's left of them. */
   gaps: Gap[];
@@ -211,10 +213,12 @@ export class Sim {
     if (!this.standing(0).length) return over(1);
     if (!this.standing(1).length && !this.later.length) return over(0);
     const g = this.goal;
+    if (g.kind === 'head' && !this.standing(1).some((u) => u.kind === 'general')) return over(0);
     if (g.kind === 'hold' && this.time >= g.secs) return over(0);
-    if (g.kind === 'take') {
+    if (g.kind === 'take' || g.kind === 'keep') {
       const there = [0, 0]; for (const u of this.units) if (u.state === 'ok' && Math.hypot(u.cx - g.x, u.cy - g.y) < u.r + g.r) for (const m of u.men) if ((m.x - g.x) ** 2 + (m.y - g.y) ** 2 < g.r * g.r) there[u.side]++;
-      this.taken = clamp(this.taken + (there[0] >= 8 && there[1] * 4 < there[0] ? dt : -dt), 0, g.secs); if (this.taken >= g.secs) over(0);
+      const me = g.kind === 'take' ? 0 : 1, need = g.kind === 'take' ? g.secs : g.lose;
+      this.taken = clamp(this.taken + (there[me] >= 8 && there[1 - me] * 4 < there[me] ? dt : -dt), 0, need); if (this.taken >= need) over(me as Side); else if (g.kind === 'keep' && this.time >= g.secs) over(0);
     }
   }
 
@@ -225,11 +229,11 @@ export class Sim {
     const here = y - barY(x), t = thick(x), at = here < 0 ? -1 : 1, off = gy - barY(gx), deep = Math.abs(here) < t, to = off < 0 ? -1 : 1; this.knock = null;
     if (!deep && at === to) return { x: gx, y: Math.abs(off) < t + 0.4 ? barY(gx) + to * (t + 0.6) : gy };
     let g: Gap | null = null, least = 1e9;
-    for (const q of this.gaps) { const c = Math.abs(x - q.x) + Math.abs(gx - q.x) - q.w + (q.hp > 0 && !side ? 45 : 0); if (c < least) { least = c; g = q; } }
+    for (const q of this.gaps) { const c = Math.abs(x - q.x) + Math.abs(gx - q.x) - q.w + (q.hp > 0 && side !== land.holder ? 45 : 0); if (c < least) { least = c; g = q; } }
     if (!g || (!deep && Math.abs(off) < t + 0.4)) return { x: gx, y: barY(gx) + at * (t + 0.6) }; // his place is in the water: wait on the bank
     const half = g.w / 2 - 0.8, mid = barY(g.x), th = thick(g.x), px = g.x + lane * half;
     if (deep || (Math.abs(x - g.x) < half + 0.5 && Math.abs(y - mid) < th + 5)) {
-      if (g.hp > 0) { if (side) g.hp = 0; else { this.knock = g; return { x: clamp(x, g.x - half, g.x + half), y: mid + at * (th + 0.7) }; } }
+      if (g.hp > 0) { if (side === land.holder) g.ajar = this.time; else { this.knock = g; return { x: clamp(x, g.x - half, g.x + half), y: mid + at * (th + 0.7) }; } }
       return { x: clamp(x, g.x - half, g.x + half), y: mid + to * (th + 2) };
     }
     return { x: px, y: mid + at * (th + 2.4) };
@@ -239,7 +243,7 @@ export class Sim {
   private keep(m: Man): void {
     const t = thick(m.x), d = m.y - barY(m.x); if (Math.abs(d) >= t) return;
     const was = m.py - barY(m.px), h = Math.abs(was) < thick(m.px);
-    for (const g of this.gaps) if (g.hp <= 0) { const w = g.w / 2 - 0.3; if (Math.abs(m.x - g.x) <= w) return; if (h && Math.abs(m.px - g.x) <= w + 0.3) { m.x = clamp(m.x, g.x - w, g.x + w); return; } }
+    for (const g of this.gaps) if (g.hp <= 0 || m.u.side === land.holder) { const w = g.w / 2 - 0.3; if (Math.abs(m.x - g.x) <= w) return; if (h && Math.abs(m.px - g.x) <= w + 0.3) { m.x = clamp(m.x, g.x - w, g.x + w); return; } }
     m.y = barY(m.x) + (was < 0 ? -1 : 1) * t;
   }
   /** A wall between two places, and no gap near enough to see through. */
@@ -283,7 +287,7 @@ export class Sim {
       const crowd = this.units.reduce((k, v) => k + (v.side !== u.side && v.state === 'ok' && v.foe === u && v.contact > 0.1 ? 1 : 0), 0);
       u.morale -= Math.max(0, crowd - 1) * (steady ? 0.7 : 1.1) * dt;
     }
-    if (u.kind === 'sword' && u.on) u.morale = Math.max(u.morale, 12);
+    if ((u.kind === 'sword' || u.kind === 'ranger') && u.on) u.morale = Math.max(u.morale, 12);
     if (u.morale <= 0 || n <= u.total * 0.12) { this.rout(u); return; }
     this.march(u, s, dt);
     this.rank(u, s.gap);
@@ -312,7 +316,7 @@ export class Sim {
       const want = Math.atan2(gy - u.y, gx - u.x), d = turn(u.f, want);
       u.f += clamp(d, -1.6 * dt, 1.6 * dt);
       if (Math.abs(d) > 1.7) { u.f = want; this.dress(u); }
-      if (s.range && u.men.reduce((n, m) => n + m.ammo, 0) > u.men.length * 0.5) stop = s.range * 0.86; // nearly out: knives
+      if (s.range && !(u.kind === 'ranger' && u.on) && u.men.reduce((n, m) => n + m.ammo, 0) > u.men.length * 0.5) stop = s.range * 0.86; // nearly out: knives
     }
     const far = Math.hypot(gx - u.x, gy - u.y); let round = false;
     if (this.bar) { const w = this.way(u.x, u.y, gx, gy, 0, u.side); if (Math.hypot(w.x - gx, w.y - gy) > 1.5) { round = far > stop; gx = w.x; gy = w.y; } }
@@ -334,7 +338,7 @@ export class Sim {
   private pace(u: Unit, s: Stat): number {
     let v = s.speed;
     if (u.kind === 'spear' && u.on) v *= 0.5;
-    if ((u.kind === 'sword' || u.kind === 'horse') && u.on) v *= 1.3;
+    if ((u.kind === 'sword' || u.kind === 'ranger' || u.kind === 'horse' || u.kind === 'guard') && u.on) v *= 1.3;
     return v;
   }
 
@@ -409,24 +413,26 @@ export class Sim {
     a.blow = 0;
     const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1, front = (dx * Math.cos(bu.f) + dy * Math.sin(bu.f)) / d;
     let atk = A.atk + (au.grade - 1) * 45, def = B.def + (bu.grade - 1) * 45, dmg = A.dmg, p = BLOW;
-    if (au.kind === 'sword' && au.on) { atk += 22; dmg *= 1.2; }
+    if ((au.kind === 'sword' || au.kind === 'ranger') && au.on) { atk += 22; dmg *= 1.2; }
+    if (au.kind === 'guard' && au.on) { atk += 16; b.vx -= (dx / d) * 3.4; b.vy -= (dy / d) * 3.4; bu.morale -= 0.16; } // step by step, they drive them back
     if (au.kind === 'spear' && au.on) atk += 14;
     if (bu.state === 'rout') { def = 0; dmg *= 1.5; }
     else if (front < -0.35) def *= 0.25;
     else if (front < 0.35) def *= 0.6;
-    const wall = bu.kind === 'spear' && bu.on > 0 && front >= 0.35;
-    if (wall) def += 34;
+    const wall = front >= 0.35 && bu.state === 'ok' && (bu.kind === 'spear' ? bu.on > 0 : bu.kind === 'guard' && bu.free <= 0);
+    if (wall) def += bu.kind === 'guard' ? 20 : 34;
     if (au.kind === 'spear' && B.mounted) dmg *= 2;
     if (inStream(a.x, a.y) || inWet(a.x, a.y)) atk -= 16;
     if (A.mounted && inWoods(a.x, a.y)) atk -= 24;
     p += (atk - def) / 130 + clamp((height(a.x, a.y) - height(b.x, b.y)) * 0.05, -0.12, 0.12);
     if (a.run > 0.45 && A.charge > 0.2) {
-      if (bu.kind === 'spear' && A.mounted && front >= 0.35 && bu.state === 'ok') { this.hurt(a, wall ? 150 : 65, bu, 'blade', front); } // ran onto the spears
+      if ((bu.kind === 'spear' || bu.kind === 'guard') && A.mounted && front >= 0.35 && bu.state === 'ok') { this.hurt(a, bu.kind === 'guard' ? 95 : wall ? 150 : 65, bu, 'blade', front); } // ran onto the spears
       if (!wall) {
         dmg *= 1 + A.charge * a.run * (au.kind === 'horse' && au.on ? 1.35 : 1); p += 0.3 * a.run;
         const k = A.mounted ? 5.5 : 2;
         b.vx -= (dx / d) * k; b.vy -= (dy / d) * k;
         if (A.mounted) { bu.morale -= 0.8; this.say('charge', b.x, b.y, au); }
+        else if (A.charge > 0.5) bu.morale -= au.on ? 0.55 : 0.2; // men with swords coming at a run: that's what breaks a line
       }
       a.run = 0;
     }
@@ -445,8 +451,8 @@ export class Sim {
 
   private hurt(b: Man, dmg: number, by: Unit, how: 'blade' | 'arrow' | 'fire' | 'gun', front = 1): void {
     if (b.dead) return;
+    const u = b.u; if (STATS[u.kind].plate && how !== 'blade') dmg *= how === 'gun' ? 0.75 : 0.5;
     b.hp -= dmg; b.hurt = 0;
-    const u = b.u;
     if (how === 'gun') u.morale -= 0.25; else if (how === 'fire') u.morale -= 0.45;
     if (front < -0.35 && u.state === 'ok') u.morale -= 0.35;
     if (b.hp > 0) return;
@@ -468,14 +474,14 @@ export class Sim {
   // ---- bows and guns
   private shoot(m: Man, u: Unit, s: Stat, dt: number): void {
     m.load -= dt * (u.on && u.kind === 'gun' ? 2.4 : 1);
-    if (m.load > 0 || m.ammo <= 0 || this.deploy || u.order === 'move' || Math.hypot(m.vx, m.vy) > 1.2) return;
+    if (m.load > 0 || m.ammo <= 0 || this.deploy || (u.kind === 'ranger' && u.on > 0) || u.order === 'move' || Math.hypot(m.vx, m.vy) > 1.2) return;
     const t = u.foe && u.foe.state === 'ok' && u.foe.r - Math.hypot(u.foe.cx - m.x, u.foe.cy - m.y) > -s.range! ? u.foe : this.mark(u, s.range!);
     if (!t || !t.men.length) return;
     const v = t.men[Math.floor(this.rand() * t.men.length)], d = dist(m, v);
     if (d > s.range! * 1.12) return;
     const h0 = height(m.x, m.y), h1 = height(v.x, v.y);
     if (u.kind === 'gun') {
-      if (!u.side && this.walled(m.x, m.y, v.x, v.y)) { m.load = 0.5; return; } // only they have loopholes
+      if (u.side !== land.holder && this.walled(m.x, m.y, v.x, v.y)) { m.load = 0.5; return; } // only whoever holds it has loopholes
       // bullets fly straight: friends in front block them, unless you stand well above
       if (h0 - h1 < 3.2) for (const k of [3, 6, 10, 15]) if (k < d - 3) for (const o of this.around(m.x + ((v.x - m.x) / d) * k, m.y + ((v.y - m.y) / d) * k, 0.9)) if (o.u !== u && o.u.side === u.side) { m.load = 0.4; return; }
       m.load = s.reload! * LOADING * (0.9 + this.rand() * 0.2);
@@ -485,7 +491,7 @@ export class Sim {
       m.load = s.reload! * LOADING * (0.85 + this.rand() * 0.3);
       const T = 0.5 + d / 42, off = 0.9 + d * 0.034, lead = t.order === 'hold' ? 0 : T * 0.8;
       this.say('bow', m.x, m.y, u);
-      this.shots.push({ x0: m.x, y0: m.y, h0: h0 + 2, x1: v.x + v.vx * lead + (this.rand() - 0.5) * 2 * off, y1: v.y + v.vy * lead + (this.rand() - 0.5) * 2 * off, h1, t: 0, T, side: u.side, u, fire: u.on > 0 });
+      this.shots.push({ x0: m.x, y0: m.y, h0: h0 + 2, x1: v.x + v.vx * lead + (this.rand() - 0.5) * 2 * off, y1: v.y + v.vy * lead + (this.rand() - 0.5) * 2 * off, h1, t: 0, T, side: u.side, u, fire: u.kind === 'bow' && u.on > 0 });
     }
     m.ammo--; m.blow = 0;
   }
@@ -506,9 +512,9 @@ export class Sim {
       if (a.t < a.T) { this.shots[n++] = a; continue; }
       this.say('land', a.x1, a.y1, a.u);
       if (inWoods(a.x1, a.y1) && this.rand() < 0.5) continue;
-      if (!a.side && land.wall !== null && a.y0 < land.wall && a.y1 > land.wall && a.y1 < land.wall + 9 && this.rand() < 0.45) continue; // close behind the wall
+      if (a.side !== land.holder && land.wall !== null && (a.y0 - land.wall) * (a.y1 - land.wall) < 0 && Math.abs(a.y1 - land.wall) < 9 && this.rand() < 0.45) continue; // close behind the wall
       const hit = this.around(a.x1, a.y1, 1.15)[0]; // arrows don't care whose side you're on
-      if (hit && this.rand() < 0.75) this.hurt(hit, STATS.bow.shot! * (a.fire ? 1.35 : 1) * (0.7 + this.rand() * 0.6) * (hit.u.kind === 'giant' ? 0.6 : 1), a.u, a.fire ? 'fire' : 'arrow');
+      if (hit && this.rand() < 0.75) this.hurt(hit, STATS[a.u.kind].shot! * (a.fire ? 1.35 : 1) * (0.7 + this.rand() * 0.6) * (hit.u.kind === 'giant' ? 0.6 : 1), a.u, a.fire ? 'fire' : 'arrow');
     }
     this.shots.length = n;
   }

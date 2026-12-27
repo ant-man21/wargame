@@ -3,7 +3,7 @@ import { FIELD, GLSL_LAND, type Land, type PropKind, type Season, ground, height
 import { STATS, type Kind } from '../units.ts';
 import { STEP, type Sim } from '../sim.ts';
 import type { Fx, Puff } from './fx.ts';
-import { type Cam, type Look, falling, pose } from './look.ts';
+import { type Cam, type Look, falling, pose, holds } from './look.ts';
 import { type Cast, type Mesh, soldier, thing } from './models.ts';
 import { type Pt, clamp, hash, lerp, smooth } from '../util.ts';
 
@@ -360,7 +360,8 @@ export class GLLook implements Look {
     const clear = Math.max(11, this.away * 0.36) ** 2;
     for (const b of this.men.values()) b.count = 0;
     const put = (b: Batch, ...v: number[]) => { const o = b.count++ * F; for (let i = 0; i < F; i++) b.data[o + i] = v[i]; };
-    for (const u of sim.units) if (u.state !== 'gone') { const b = this.crowd(u.kind, u.side, u.men.length); for (const m of u.men) {
+    for (const u of sim.units) if (u.state !== 'gone') { const own = this.crowd(u.kind, u.side, u.men.length); for (const m of u.men) {
+      const hand = holds(m), b = hand === u.kind ? own : this.crowd(hand, u.side, u.men.length);
       const p = pose(m, sim, time, dt, part), x = m.px + (m.x - m.px) * part, y = m.py + (m.y - m.py) * part, h = height(x, y);
       if (!this.seen(x, y, h, 6) || (x - this.eye[0]) ** 2 + (y + this.eye[2]) ** 2 + (this.eye[1] - h - 3) ** 2 < clear) continue;
       put(b, x, y, h, m.f, p.walk, p.stride, p.level, p.hit, 0, m.guest ? 2 : u.side, hash(m.id), 1 + (hash(m.id, 3) - 0.5) * 0.1, p.lean, p.twist, p.kneel, p.cheer);
@@ -368,7 +369,7 @@ export class GLLook implements Look {
     for (const f of sim.fallen) if (this.seen(f.x, f.y, height(f.x, f.y), 5)) { const seed = hash(f.id), t = sim.time - f.t + part * STEP, q = t < 1.2 ? falling(t, seed) : { down: 1, knees: 0 }; put(this.crowd(f.kind, f.side, 1), f.x, f.y, height(f.x, f.y), f.f, 0, 0, f.kind === 'spear' ? 1 : 0.2, 0, Math.max(0.02, q.down), f.side, seed, 1, 0.12, 0, q.knees, 0); }
     for (const b of this.men.values()) if (b.count) { g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferData(g.ARRAY_BUFFER, b.data.subarray(0, b.count * F), g.DYNAMIC_DRAW); }
     // only the scenery that's in the picture
-    for (const { b, k, all } of this.props) { b.count = 0; const r = BIG[k] ?? 9; for (let i = 0; i < all.length; i += F) if (r > 90 || this.seen(all[i], all[i + 1], all[i + 2], r * all[i + 11])) { if (k === 'door' && (sim.gaps.find((q) => Math.abs(q.x - all[i]) < 1)?.hp ?? 1) <= 0) continue; b.data.set(all.subarray(i, i + F), b.count++ * F); } if (b.count) { g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferData(g.ARRAY_BUFFER, b.data.subarray(0, b.count * F), g.DYNAMIC_DRAW); } }
+    for (const { b, k, all } of this.props) { b.count = 0; const r = BIG[k] ?? 9; for (let i = 0; i < all.length; i += F) if (r > 90 || this.seen(all[i], all[i + 1], all[i + 2], r * all[i + 11])) { if (k === 'door') { const q = sim.gaps.find((o) => Math.abs(o.x - all[i]) < 1); if (q && (q.hp <= 0 || sim.time - (q.ajar ?? -9) < 1.2)) continue; } b.data.set(all.subarray(i, i + F), b.count++ * F); } if (b.count) { g.bindBuffer(g.ARRAY_BUFFER, b.buf); g.bufferData(g.ARRAY_BUFFER, b.data.subarray(0, b.count * F), g.DYNAMIC_DRAW); } }
     const small = this.plain || cam.span > lerp(34, 60, cam.tilt);
 
     g.viewport(0, 0, this.canvas.width, this.canvas.height); g.clearColor(0, 0, 0, 1); g.clearStencil(0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT);
@@ -383,7 +384,7 @@ export class GLLook implements Look {
       g.uniform1f(M('uHaze'), 1);
       for (const b of this.men.values()) if (b.count) {
         const kind = b.kind, q = small || shade ? b.far : b.near, big = kind === 'giant', horse = STATS[kind].mounted;
-        g.uniform1f(M('uScale'), SIZE); g.uniform4fv(M('uMove'), MOVES[kind]); g.uniform3fv(M('uPivot'), big ? [0.98, 1.6, 0.5] : horse ? [0.36, 1.75, 0.36] : kind === 'sword' ? [0, 1.36, 0.05] : [0.2, 1.15, 0.36]);
+        g.uniform1f(M('uScale'), SIZE); g.uniform4fv(M('uMove'), MOVES[kind]); g.uniform3fv(M('uPivot'), big ? [0.98, 1.6, 0.5] : horse ? [0.36, 1.75, 0.36] : kind === 'sword' || kind === 'ranger' ? [0, 1.36, 0.05] : [0.2, 1.15, 0.36]);
         g.uniform3f(M('uBody'), big ? 1.25 : horse ? 1.5 : 0.88, horse ? 1 : 0, big ? 1.15 : 0.82);
         g.bindVertexArray(q.vao); g.drawArraysInstanced(g.TRIANGLES, 0, q.n, b.count);
       }
@@ -417,11 +418,11 @@ export class GLLook implements Look {
 }
 /** How each weapon moves: tilt when lowered, tilt in a blow, thrust in a blow, share of men with a flag. */
 const MOVES: Record<Kind, [number, number, number, number]> = {
-  spear: [1.38, 0, 0.75, 0.3], sword: [-0.35, 1.45, 0.1, 0.4], bow: [-0.4, 0.15, 0, 0.2], gun: [1.42, -0.3, -0.16, 0.2], horse: [1.25, 0.1, 0.8, 0.6], general: [1.1, 0.5, 0.6, 1], giant: [-0.2, 1.7, 0.3, 0],
+  spear: [1.38, 0, 0.75, 0.3], sword: [-0.35, 1.45, 0.1, 0.4], bow: [-0.4, 0.15, 0, 0.2], gun: [1.42, -0.3, -0.16, 0.2], horse: [1.25, 0.1, 0.8, 0.6], general: [1.1, 0.5, 0.6, 1], giant: [-0.2, 1.7, 0.3, 0], guard: [1.15, 0.9, 0.35, 0.35], ranger: [-0.4, 0.15, 0, 0.45],
 };
 export const EDGE = FIELD;
 /** Metres round things that are bigger than a tree. Over 90: always drawn. */
-const BIG: Partial<Record<PropKind, number>> = { house: 11, bridge: 14, gate: 14, door: 9, tower: 14, wall: 7, paddy: 11, tent: 8, maku: 9, torii: 10, castle: 99, fuji: 999, ridge: 999 };
+const BIG: Partial<Record<PropKind, number>> = { house: 11, bridge: 14, gate: 14, door: 9, tower: 14, wall: 7, paddy: 11, tent: 8, fence: 6, fgate: 11, lookout: 11, shrine: 14, cart: 5, maku: 9, torii: 10, castle: 99, fuji: 999, ridge: 999 };
 /** The print in other weather: laid over its colours. */
 const SEASONS: Record<Season, Partial<Style>> = {
   spring: {},

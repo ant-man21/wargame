@@ -10,8 +10,8 @@ export type Tonight = { seed: number; step: number; men: number; kinds: string[]
 export type Cover = [number, number, number];
 
 /** One evening for each step of the road. */
-type Mood = { sky: [string, string, string]; band: string; disc: string; far: [string, string]; hill: [string, string]; land: [string, string]; mist: string; shade: string; dim: number; stars?: boolean };
-const MOODS: Mood[] = [
+export type Mood = { sky: [string, string, string]; band: string; disc: string; far: [string, string]; hill: [string, string]; land: [string, string]; mist: string; shade: string; dim: number; stars?: boolean };
+export const MOODS: Mood[] = [
   { sky: ['#355a8c', '#e8a866', '#f8dca4'], band: '#1f3a66', disc: '#d8402c', far: ['#7d86a8', '#e9bf94'], hill: ['#5d7f72', '#d9c08c'], land: ['#a9a765', '#77824f'], mist: '#f8e6bd', shade: '#2c2f5c', dim: 0.16 },
   { sky: ['#3d4a86', '#c77f8f', '#f4c9a0'], band: '#262c5c', disc: '#f3e6bc', far: ['#6f6f9e', '#dba596'], hill: ['#56707a', '#c9a58c'], land: ['#93976a', '#626f52'], mist: '#f2d5b8', shade: '#2b2a5a', dim: 0.24 },
   { sky: ['#16264c', '#33568a', '#8fb0bd'], band: '#0d1734', disc: '#f8efcd', far: ['#3f5f8c', '#7fa2b4'], hill: ['#33566b', '#6d94a0'], land: ['#6f8570', '#43594f'], mist: '#b9ced0', shade: '#16204c', dim: 0.34, stars: true },
@@ -19,9 +19,9 @@ const MOODS: Mood[] = [
   { sky: ['#1b1f48', '#5a4a86', '#c08a9c'], band: '#10122f', disc: '#f6e9c4', far: ['#4c4a80', '#a07c98'], hill: ['#40567a', '#94809a'], land: ['#7d8272', '#4d5752'], mist: '#d6bcc0', shade: '#1a1a4a', dim: 0.32, stars: true },
   { sky: ['#3b1730', '#b33a2c', '#f2a552'], band: '#220c1f', disc: '#f8d98a', far: ['#6c3040', '#d8703c'], hill: ['#573a4a', '#cf7c48'], land: ['#97835a', '#5f5340'], mist: '#f4bd78', shade: '#2c143a', dim: 0.3 },
 ];
-const LEAF: Record<Season, [string, string, string]> = { spring: ['#e79ab0', '#f7c8d0', '#c76b88'], summer: ['#4f8a55', '#7fae63', '#2f5f45'], autumn: ['#e07a2c', '#f2a83e', '#b04a26'], snow: ['#dfe6ea', '#ffffff', '#9db0c0'], dusk: ['#4a7a58', '#76a066', '#2c5546'] };
-const PINE: [string, string, string] = ['#33695a', '#5a9068', '#1f4642'];
-const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+export const LEAF: Record<Season, [string, string, string]> = { spring: ['#e79ab0', '#f7c8d0', '#c76b88'], summer: ['#4f8a55', '#7fae63', '#2f5f45'], autumn: ['#e07a2c', '#f2a83e', '#b04a26'], snow: ['#dfe6ea', '#ffffff', '#9db0c0'], dusk: ['#4a7a58', '#76a066', '#2c5546'] };
+export const PINE: [string, string, string] = ['#33695a', '#5a9068', '#1f4642'];
+export const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 
 // ---- trees, cut in flat pads
 /** A pad of leaves: scalloped on top, flat below, lighter where the light falls. */
@@ -30,7 +30,7 @@ function pad(b: Brush, x: number, y: number, w: number, h: number, [mid, hi, low
   b.poly(ring(1, 0), mid, { line, fade: low }).poly(ring(0.7, -h * 0.2), hi, { line: 0 });
   for (let i = 0; i < n + 2; i++) { const q = x + (hash(i, seed + 3) - 0.5) * w * 0.8, r = y - hash(i, seed + 5) * h * 0.6; b.stroke([[q - w * 0.05, r], [q, r - h * 0.09], [q + w * 0.05, r]], line * 0.55, low); }
 }
-function tree(b: Brush, h: number, leaf: [string, string, string], pine: boolean, seed: number, line = 1.6): void {
+export function tree(b: Brush, h: number, leaf: [string, string, string], pine: boolean, seed: number, line = 1.6): void {
   const lean = (hash(seed, 1) - 0.5) * h * 0.3, w = h * 0.055, at = (t: number): [number, number] => [Math.sin(t * 3.4 + seed) * h * 0.05 * (1 - t * 0.4) + lean * t, -h * t * 0.86];
   const L: P[] = [], R: P[] = []; for (let i = 0; i <= 5; i++) { const t = i / 5, [x, y] = at(t), r = w * (1.15 - t * 0.85) * (i ? 1 : 1.7); L.push([x - r, y]); R.unshift([x + r, y]); }
   b.shape([...L, ...R], '#6d4a38', { line, fade: '#4a3230', up: false });
@@ -38,7 +38,7 @@ function tree(b: Brush, h: number, leaf: [string, string, string], pine: boolean
   pads.forEach(([t, dx, pw], i) => { const [x, y] = at(t); b.stroke([[x, y + h * 0.05], [x + dx * h * 0.5, y + h * 0.01], [x + dx * h, y - h * 0.02]], w * 0.9, '#5a3c32'); pad(b, x + dx * h, y, pw * h, h * (pine ? 0.15 : 0.24), leaf, line, seed * 7 + i); });
 }
 /** A bough hanging in from the corner, close to you, as in the old prints. */
-function bough(b: Brush, s: number, leaf: [string, string, string], pine: boolean, seed: number): void {
+export function bough(b: Brush, s: number, leaf: [string, string, string], pine: boolean, seed: number): void {
   b.shape([[-20 * s, 6 * s], [30 * s, 14 * s], [74 * s, 34 * s], [112 * s, 40 * s], [146 * s, 60 * s], [112 * s, 47 * s], [72 * s, 44 * s], [28 * s, 28 * s], [-20 * s, 26 * s]], '#5a3c32', { line: 2 });
   for (const [x, y, w] of [[8, 22, 74], [46, 40, 70], [92, 38, 58], [30, 66, 50], [128, 66, 52], [82, 68, 44]] as const) pad(b, x * s, y * s, w * s, (pine ? 21 : 27) * s, leaf, 1.7, seed + x);
 }
@@ -66,14 +66,41 @@ export function keep(b: Brush, lit: boolean, seed: number, line = 1.5): void {
 }
 
 // ---- hills and mist
-function ridge(b: Brush, w: number, y: number, amp: number, foot: number, seed: number, from: string, to: string, line: number): Poly {
+export function ridge(b: Brush, w: number, y: number, amp: number, foot: number, seed: number, from: string, to: string, line: number): Poly {
   const p: Poly = []; for (let i = 0; i <= 60; i++) { const t = i / 60; p.push([t * w, y - amp * (0.5 * Math.sin(t * 5.2 + seed * 1.7) + 0.3 * Math.sin(t * 11 + seed * 3.1) + 0.12 * Math.sin(t * 23 + seed))]); }
   b.poly([[-9, foot], ...p.map(([x, q]): [number, number] => [x, q]), [w + 9, foot]], from, { line: 0, fade: to }); b.line(p, line, INK); return p;
 }
 /** Bars of mist with round ends, piled up. */
-function mist(b: Brush, x: number, y: number, w: number, h: number, n: number, colour: string, seed: number): void {
+export function mist(b: Brush, x: number, y: number, w: number, h: number, n: number, colour: string, seed: number): void {
   const c = b.c, bars = Array.from({ length: n }, (_, i) => { const l = w * (0.5 + hash(i, seed) * 0.5); return [x + (hash(i, seed + 4) - 0.5) * w * 0.5 - l / 2, y + i * h * 0.92, l] as const; });
   for (const [grow, col] of [[1.4, INK], [0, colour]] as const) { c.fillStyle = col; for (const [q, r, l] of bars) { c.beginPath(); c.roundRect(q - grow, r - grow, l + grow * 2, h + grow * 2, h); c.fill(); } }
+}
+
+/** All that's far away: sky, mountain, and the castle on its hill, up to `hy`. Shared by the camp and the view up the road. */
+export type Far = { night: Tonight; w: number; h: number; hy: number; k: number; /** Where the castle stands, how big, and how big the sun is. */ cx: number; cs: number; dr: number; /** Dots on the screen for each measure. */ d: number };
+export function distance(b: Brush, f: Far): void {
+  const { night: n, w, h, hy, k, cx, cs, dr, d } = f, g = b.c, m = MOODS[clamp(n.step, 0, 5)], gy = hy + 14 * k, seed = n.seed * 7 + n.step, r = (i: number) => hash(i, seed), leaf = LEAF[n.season], pine = n.season === 'summer' || n.season === 'dusk', green: [string, string, string] = n.season === 'snow' ? LEAF.snow : PINE;
+  // sky, with the dark band along the top that every print has
+  const s = g.createLinearGradient(0, 0, 0, hy); s.addColorStop(0, m.sky[0]); s.addColorStop(0.6, m.sky[1]); s.addColorStop(1, m.sky[2]); g.fillStyle = s; g.fillRect(0, 0, w, h);
+  const t = g.createLinearGradient(0, 0, 0, hy * 0.34); t.addColorStop(0, m.band); t.addColorStop(1, `${m.band}00`); g.fillStyle = t; g.fillRect(0, 0, w, hy);
+  if (m.stars) for (let i = 0; i < 46; i++) { const x = r(i) * w, y = r(i + 60) * hy * 0.8; b.poly([[x, y - 1.6], [x + 0.7, y], [x, y + 1.6], [x - 0.7, y]], '#f8efcd', { line: 0 }); }
+  // the castle is nearer every night
+  const near = clamp(n.step, 0, 5) / 5, top = hy - k * lerp(26, 12, near), dx = cx - k * lerp(14, 58, near), dy = top - cs * 92;
+  g.fillStyle = m.disc; g.beginPath(); g.arc(dx, Math.max(dy, dr * 0.9 + 40 * k), dr, 0, 7); g.fill();
+  mist(b, w * 0.2, hy * 0.42, w * 0.34, 7 * k, 3, m.mist, seed); mist(b, w * 0.93, hy * 0.3, w * 0.3, 6 * k, 2, m.mist, seed + 8);
+  for (let i = 0; i < 5; i++) { const x = w * 0.3 + i * 11 * k + r(i) * 6, y = hy * 0.6 - (i % 3) * 7 * k; b.stroke([[x - 5 * k, y - 2 * k], [x - 2 * k, y - 3 * k], [x, y], [x + 2.4 * k, y - 3.4 * k], [x + 5 * k, y - 2 * k]], 1.4 * k, INK); }
+  // the mountain with snow on it
+  const mx = w * (h > w ? 0.1 + r(3) * 0.14 : 0.14 + r(3) * 0.12), mw = k * (170 + r(4) * 60), mh = k * (84 + r(5) * 34); b.shape([[mx - mw, hy + 8, 1], [mx - mw * 0.42, hy - mh * 0.45], [mx - mw * 0.1, hy - mh, 1], [mx - mw * 0.02, hy - mh * 0.95], [mx + mw * 0.08, hy - mh, 1], [mx + mw * 0.42, hy - mh * 0.45], [mx + mw, hy + 8, 1]], m.far[0], { line: 1.3 * k, fade: m.far[1] });
+  b.shape([[mx - mw * 0.1, hy - mh, 1], [mx - mw * 0.02, hy - mh * 0.95], [mx + mw * 0.08, hy - mh, 1], [mx + mw * 0.23, hy - mh * 0.72], [mx + mw * 0.17, hy - mh * 0.66, 1], [mx + mw * 0.1, hy - mh * 0.76], [mx + mw * 0.05, hy - mh * 0.58, 1], [mx - mw * 0.02, hy - mh * 0.74], [mx - mw * 0.1, hy - mh * 0.55, 1], [mx - mw * 0.14, hy - mh * 0.72], [mx - mw * 0.25, hy - mh * 0.64, 1]], '#fbf4e4', { line: 1.1 * k });
+  ridge(b, w, hy - 22 * k, 16 * k, hy + 26 * k, seed, m.far[0], m.far[1], 1.2 * k);
+  // its hill, wide enough to stand on, with a road up and trees about the foot
+  const hw = cs * 128, foot = gy + 22 * k; b.shape([[cx - hw * 2, foot, 1], [cx - hw * 1.25, top + (foot - top) * 0.62], [cx - hw * 0.94, top + 2 * cs], [cx - hw * 0.8, top, 1], [cx + hw * 0.8, top, 1], [cx + hw * 0.96, top + 3 * cs], [cx + hw * 1.3, top + (foot - top) * 0.6], [cx + hw * 2.1, foot, 1]], n.season === 'snow' ? '#c4cfd8' : m.hill[0], { line: 1.5 * k, fade: m.hill[1] });
+  // drawn by itself first, so that the evening can fall on it and not on the sky behind
+  const z = cs * d, q = canvas(250 * z, 185 * z), kc = q.getContext('2d')!; kc.scale(z, z); kc.translate(125, 180); keep(new Brush(kc), n.step !== 0 && n.step !== 3, seed, clamp(1.1 / cs, 0.9, 2));
+  if (m.dim > 0.2) { kc.globalCompositeOperation = 'source-atop'; const e = kc.createLinearGradient(-70, -120, 60, 0); e.addColorStop(0, `${m.shade}00`); e.addColorStop(1, m.shade); kc.globalAlpha = m.dim * 1.3; kc.fillStyle = e; kc.fillRect(-125, -180, 250, 185); }
+  g.drawImage(q, cx - 125 * cs, top + 2 * cs - 180 * cs, 250 * cs, 185 * cs);
+  for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, x = cx + side * hw * (0.62 + r(i + 20) * 0.75), y = top + Math.max(3, (Math.abs(x - cx) / hw - 0.9) * (foot - top) * 0.9) + 3 * cs; g.save(); g.translate(x, y + 4 * cs); tree(b, cs * (24 + r(i + 40) * 14), i % 4 === 1 ? leaf : green, i % 4 !== 1 || pine, i + seed, clamp(1.1 * k, 0.8, 1.6)); g.restore(); }
+  mist(b, w * 0.1, hy + 1 * k, w * 0.46, 7 * k, 3, m.mist, seed + 2); mist(b, w * 0.95, hy + 5 * k, w * 0.4, 7 * k, 2, m.mist, seed + 5);
 }
 
 type Sprite = { c: HTMLCanvasElement; x: number; y: number; w: number; h: number; ox: number; oy: number; still?: boolean; seed: number };
@@ -106,27 +133,8 @@ export class Scene {
     const n = this.night!, { w, h } = this, tall = h > w, m = MOODS[clamp(n.step, 0, 5)], g = this.back.getContext('2d')!, b = new Brush(g), seed = n.seed * 7 + n.step, r = (i: number) => hash(i, seed), low = h - this.cover[0], side = w - this.cover[1], k = (this.k = tall ? Math.min(w / 390, low / 560) : h / 400);
     g.setTransform(this.d, 0, 0, this.d, 0, 0); this.sprites = []; this.spots = []; this.flags = [];
     const hy = tall ? low - Math.min(low * 0.5, 304 * k) : h * 0.44, gy = hy + 14 * k, leaf = LEAF[n.season], pine = n.season === 'summer' || n.season === 'dusk', green: [string, string, string] = n.season === 'snow' ? LEAF.snow : PINE;
-    // sky, with the dark band along the top that every print has
-    const s = g.createLinearGradient(0, 0, 0, hy); s.addColorStop(0, m.sky[0]); s.addColorStop(0.6, m.sky[1]); s.addColorStop(1, m.sky[2]); g.fillStyle = s; g.fillRect(0, 0, w, h);
-    const t = g.createLinearGradient(0, 0, 0, hy * 0.34); t.addColorStop(0, m.band); t.addColorStop(1, `${m.band}00`); g.fillStyle = t; g.fillRect(0, 0, w, hy);
-    if (m.stars) for (let i = 0; i < 46; i++) { const x = r(i) * w, y = r(i + 60) * hy * 0.8; b.poly([[x, y - 1.6], [x + 0.7, y], [x, y + 1.6], [x - 0.7, y]], '#f8efcd', { line: 0 }); }
-    // the castle is nearer every night
-    const near = clamp(n.step, 0, 5) / 5, cs = k * lerp(0.42, tall ? 1.36 : 0.94, near ** 1.25), cx = tall ? w * lerp(0.68, 0.56, near) : lerp(0.62, 0.56, near) * (this.cover[2] ? side * 1.22 : w), top = hy - k * lerp(26, 12, near), dr = k * (tall ? 58 : 46) * lerp(1, 1.25, near), dx = cx - k * lerp(14, 58, near), dy = top - cs * 92;
-    g.fillStyle = m.disc; g.beginPath(); g.arc(dx, Math.max(dy, dr * 0.9 + 40 * k), dr, 0, 7); g.fill();
-    mist(b, w * 0.2, hy * 0.42, w * 0.34, 7 * k, 3, m.mist, seed); mist(b, w * 0.93, hy * 0.3, w * 0.3, 6 * k, 2, m.mist, seed + 8);
-    for (let i = 0; i < 5; i++) { const x = w * 0.3 + i * 11 * k + r(i) * 6, y = hy * 0.6 - (i % 3) * 7 * k; b.stroke([[x - 5 * k, y - 2 * k], [x - 2 * k, y - 3 * k], [x, y], [x + 2.4 * k, y - 3.4 * k], [x + 5 * k, y - 2 * k]], 1.4 * k, INK); }
-    // the mountain with snow on it
-    const mx = w * (tall ? 0.1 + r(3) * 0.14 : 0.14 + r(3) * 0.12), mw = k * (170 + r(4) * 60), mh = k * (84 + r(5) * 34); b.shape([[mx - mw, hy + 8, 1], [mx - mw * 0.42, hy - mh * 0.45], [mx - mw * 0.1, hy - mh, 1], [mx - mw * 0.02, hy - mh * 0.95], [mx + mw * 0.08, hy - mh, 1], [mx + mw * 0.42, hy - mh * 0.45], [mx + mw, hy + 8, 1]], m.far[0], { line: 1.3 * k, fade: m.far[1] });
-    b.shape([[mx - mw * 0.1, hy - mh, 1], [mx - mw * 0.02, hy - mh * 0.95], [mx + mw * 0.08, hy - mh, 1], [mx + mw * 0.23, hy - mh * 0.72], [mx + mw * 0.17, hy - mh * 0.66, 1], [mx + mw * 0.1, hy - mh * 0.76], [mx + mw * 0.05, hy - mh * 0.58, 1], [mx - mw * 0.02, hy - mh * 0.74], [mx - mw * 0.1, hy - mh * 0.55, 1], [mx - mw * 0.14, hy - mh * 0.72], [mx - mw * 0.25, hy - mh * 0.64, 1]], '#fbf4e4', { line: 1.1 * k });
-    ridge(b, w, hy - 22 * k, 16 * k, hy + 26 * k, seed, m.far[0], m.far[1], 1.2 * k);
-    // its hill, wide enough to stand on, with a road up and trees about the foot
-    const hw = cs * 128, foot = gy + 22 * k; b.shape([[cx - hw * 2, foot, 1], [cx - hw * 1.25, top + (foot - top) * 0.62], [cx - hw * 0.94, top + 2 * cs], [cx - hw * 0.8, top, 1], [cx + hw * 0.8, top, 1], [cx + hw * 0.96, top + 3 * cs], [cx + hw * 1.3, top + (foot - top) * 0.6], [cx + hw * 2.1, foot, 1]], n.season === 'snow' ? '#c4cfd8' : m.hill[0], { line: 1.5 * k, fade: m.hill[1] });
-    // drawn by itself first, so that the evening can fall on it and not on the sky behind
-    const z = cs * this.d, q = canvas(250 * z, 185 * z), kc = q.getContext('2d')!; kc.scale(z, z); kc.translate(125, 180); keep(new Brush(kc), n.step !== 0 && n.step !== 3, seed, clamp(1.1 / cs, 0.9, 2));
-    if (m.dim > 0.2) { kc.globalCompositeOperation = 'source-atop'; const e = kc.createLinearGradient(-70, -120, 60, 0); e.addColorStop(0, `${m.shade}00`); e.addColorStop(1, m.shade); kc.globalAlpha = m.dim * 1.3; kc.fillStyle = e; kc.fillRect(-125, -180, 250, 185); }
-    g.drawImage(q, cx - 125 * cs, top + 2 * cs - 180 * cs, 250 * cs, 185 * cs);
-    for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, x = cx + side * hw * (0.62 + r(i + 20) * 0.75), y = top + Math.max(3, (Math.abs(x - cx) / hw - 0.9) * (foot - top) * 0.9) + 3 * cs; g.save(); g.translate(x, y + 4 * cs); tree(b, cs * (24 + r(i + 40) * 14), i % 4 === 1 ? leaf : green, i % 4 !== 1 || pine, i + seed, clamp(1.1 * k, 0.8, 1.6)); g.restore(); }
-    mist(b, w * 0.1, hy + 1 * k, w * 0.46, 7 * k, 3, m.mist, seed + 2); mist(b, w * 0.95, hy + 5 * k, w * 0.4, 7 * k, 2, m.mist, seed + 5);
+    const near = clamp(n.step, 0, 5) / 5, cs = k * lerp(0.42, tall ? 1.36 : 0.94, near ** 1.25), cx = tall ? w * lerp(0.68, 0.56, near) : lerp(0.62, 0.56, near) * (this.cover[2] ? side * 1.22 : w);
+    distance(b, { night: n, w, h, hy, k, cx, cs, dr: k * (tall ? 58 : 46) * lerp(1, 1.25, near), d: this.d });
 
     // the ground, dark towards you
     const edge: Poly = []; for (let i = 0; i <= 40; i++) edge.push([(i / 40) * w, gy + 12 * k + Math.sin(i * 0.31 + seed) * 5 * k + Math.sin(i * 0.8) * 1.5 * k]);

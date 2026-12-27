@@ -22,7 +22,7 @@
       button { font: inherit; color: var(--ink); background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); min-height: 44px; padding: 0 14px; margin: 0; cursor: pointer; }
       button:active { transform: translateY(1px); } button:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
       button[aria-pressed=true], button.go { background: var(--on); color: var(--onink); }
-      body:is([data-mode=menu], [data-mode=camp]) :is(#top, #foot), body[data-mode=over] #foot { display: none; } body[data-view=watch] #foot, body:not([data-view=watch][data-mode=fight]) #orders { display: none; }
+      body:is([data-mode=menu], [data-mode=camp], [data-mode=road], [data-mode=tale]) :is(#top, #foot), body[data-mode=over] #foot { display: none; } body[data-view=watch] #foot, body:not([data-view=watch][data-mode=fight]) #orders { display: none; }
       #orders { position: fixed; right: var(--rt); bottom: var(--bt); min-height: 50px; padding: 0 20px; font-size: 20px; background: var(--on); color: var(--onink); }
 
       #top { position: fixed; top: var(--t); left: var(--l); right: var(--rt); display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; pointer-events: none; }
@@ -35,7 +35,7 @@
       @keyframes shout { from { transform: scale(1.25); opacity: 0; } }
       #title { position: fixed; left: var(--l); right: var(--rt); bottom: calc(var(--bt) + 18px); max-width: 400px; margin: auto; padding: 14px 18px 16px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); pointer-events: none; animation: rise .4s ease-out; } #title p { margin: 6px 0 0; }
       @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
-      :is(#title, #next) h2, #sheet h2 { margin: 0; font-weight: 400; font-size: 28px; line-height: 1.08; } :is(#title, #next) small { font-size: 15px; color: var(--them); }
+      :is(#title, #next, .card2) h2, #sheet h2 { margin: 0; font-weight: 400; font-size: 28px; line-height: 1.08; } :is(#title, #next, .card2) small { font-size: 15px; color: var(--them); }
 
       .painted, .painted canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
       #camp { position: fixed; inset: 0; pointer-events: none; } #camp button { pointer-events: auto; }
@@ -46,6 +46,14 @@
       #news { position: absolute; top: calc(var(--t) + 54px); left: var(--l); right: var(--rt); width: fit-content; max-width: 380px; margin: 0 auto; padding: 6px 13px; background: var(--ink); color: var(--paper); border-radius: var(--r); font-size: 16px; text-align: center; text-wrap: balance; }
       .tag { position: absolute; left: 0; top: 0; padding: 0 13px 0 25px; white-space: nowrap; will-change: transform; } .tag:active { transform: none; } .tag::before { content: ''; position: absolute; left: 10px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 9px; background: var(--them); } .tag::after { content: ''; position: absolute; left: var(--at, 50%); top: 100%; width: 1.5px; height: 16px; background: var(--line); } #mine::before { background: var(--you); }
       #next { position: absolute; left: var(--l); right: var(--rt); bottom: var(--bt); max-width: 420px; margin: auto; padding: 11px 13px 12px 15px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); } #next { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; } #next h2 { font-size: 25px; } #next p { grid-column: 1 / -1; margin: 7px 0 0; } #march { grid-column: 2; grid-row: 1 / 3; width: auto; min-width: 116px; margin: 0; padding: 0 20px; }
+      #way { position: fixed; inset: 0; pointer-events: none; } #way > * { pointer-events: auto; } #back2 { position: absolute; top: var(--t); left: var(--l); }
+      #stops { position: absolute; inset: 0; pointer-events: none !important; } #stops button { pointer-events: auto; position: absolute; transform: translateX(-50%); min-height: 32px; padding: 0 11px 1px; font-size: 16px; line-height: 1.05; white-space: nowrap; } #stops button::before { content: ''; position: absolute; left: 50%; width: 116px; margin-left: -58px; bottom: 0; height: 128px; } #stops button:only-child { visibility: hidden; }
+      .card2 { position: absolute; left: var(--l); right: var(--rt); bottom: var(--bt); max-width: 420px; margin: auto; padding: 13px 15px 13px 17px; display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); } .card2 h2 { font-size: 25px; } .card2 p { grid-column: 1 / -1; margin: 7px 0 0; } #go2 { grid-column: 2; grid-row: 1 / 3; width: auto; min-width: 116px; margin: 0; padding: 0 20px; }
+      .roll { display: flex; flex-wrap: wrap; gap: 2px 11px; align-items: center; font-variant-numeric: tabular-nums; } .roll > span { display: inline-flex; gap: 4px; align-items: center; } .roll canvas { width: 17px !important; height: 17px !important; border: 0 !important; } .card2 .roll { grid-column: 1 / -1; margin-top: 7px; } #win { gap: 6px; } #win b { font-weight: 400; color: var(--you); } .offer .roll { margin-top: 5px; font-size: 15px; }
+      #tale { position: fixed; inset: 0; pointer-events: none; } #tale > * { pointer-events: auto; } #back3 { position: absolute; top: var(--t); left: var(--l); } #tale .card2 { display: block; max-height: calc(100% - 16px); overflow: auto; touch-action: pan-y; } #tale small:empty, #got:empty { display: none; } #got { font-size: 17px; margin-top: 9px !important; } #got .up { color: var(--you); } #got .down { color: var(--them); }
+      #says { display: grid; gap: 7px; margin-top: 11px; } .say { width: 100%; padding: 7px 14px 8px; text-align: left; line-height: 1.12; } #says .say small { display: block; font-size: 15px; color: var(--ink); opacity: .78; } .say.go { text-align: center; min-height: 52px; font-size: 20px; } .say:disabled { opacity: .45; }
+      .painted { animation: fade .5s ease-out; } @keyframes fade { from { opacity: 0; } }
+      #army { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; } #army button { padding: 0 6px; font-size: 16px; }
       #sheet { position: fixed; inset: 0; display: grid; align-items: end; justify-items: center; padding: var(--t) var(--rt) var(--bt) var(--l); background: color-mix(in srgb, var(--ink) 38%, transparent); } #sheet > div { width: min(100%, 440px); max-height: 100%; overflow: auto; padding: 14px 15px 15px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); } #sheet p { margin: 4px 0 0; } .sheet, .sheet > div, #sheet > div { touch-action: pan-y; overscroll-behavior: contain; }
       .offer { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: center; width: 100%; margin-top: 9px; padding: 9px 11px 9px 9px; text-align: left; } .offer canvas { width: 74px; height: 74px; border: 1.5px solid var(--line); } .offer b { display: block; font-weight: 400; font-size: 19px; } .offer small { font-size: 16px; opacity: .85; }
       .kind { display: grid; grid-template-columns: 1fr 44px 44px; gap: 3px 6px; margin-top: 11px; } .kind span { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; } .kind canvas { width: 20px; height: 20px; } .kind b { font-weight: 400; } .kind button { padding: 0; font-size: 24px; } .kind button:disabled { opacity: .35; }
@@ -82,15 +90,29 @@
       #paused { position: fixed; top: calc(var(--t) + 54px); left: var(--l); right: var(--rt); max-width: 372px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
       #paused p { margin: 0; grid-column: 1 / -1; } #paused b { font-weight: 400; color: var(--them); } #pace { font-size: 15px; opacity: .8; } claude-share { grid-column: 1 / -1; --claude-color: var(--ink); --claude-height: 44px; }
       #sorry { position: fixed; inset: 40% 24px auto; text-align: center; color: #fff; }
+      /* the woodblock look: paper, boards, cloth and seals (looks/paper.ts) instead of boxes */
+      body[data-look=print] :is(button, .sheet > div, #next, .card2, #title, #paused, #sheet > div, #odds, #road, #hint, #news, #task, #shout, .tag, #menu .top) { background: none; border-width: 1px; border-style: solid; border-color: transparent; border-radius: 0; }
+      body[data-look=print] button { border-image: var(--board) 36 fill / 12px / 1px stretch; } body[data-look=print] .offer { border-image: var(--slip) 36 fill / 12px / 1px stretch; }
+      body[data-look=print] :is(button[aria-pressed=true], .go, .big, #orders) { border-image: var(--seal) 36 fill / 12px / 1px stretch; color: var(--onink); }
+      body[data-look=print] :is(.sheet > div, #next, .card2, #title, #paused, #sheet > div) { border-image: var(--sheet) 42 fill / 14px / 2px stretch; }
+      body[data-look=print] :is(#odds, #road) { border-image: var(--slip) 36 fill / 12px / 1px stretch; } body[data-look=print] :is(#hint, #news, #task) { border-image: var(--dark) 30 fill / 10px / 2px stretch; } body[data-look=print] #shout { border-image: var(--seal) 36 fill / 12px / 2px stretch; }
+      body[data-look=print] #acts .act { border-image: var(--blue) 36 fill / 12px / 1px stretch; } body[data-look=print] #acts .act i { background: rgba(255, 255, 255, .16); inset: 3px auto 3px 3px; max-width: calc(100% - 6px); } body[data-look=print] #acts .act.wait { filter: saturate(.35) brightness(.86); } body[data-look=print] #acts .act.lit { box-shadow: none; border-image: var(--gold) 36 fill / 12px / 1px stretch; color: var(--ink); } body[data-look=print] #acts .drop { border-image: var(--gold) 36 fill / 12px / 1px stretch; }
+      body[data-look=print] #cards { background: none; border: 1px solid transparent; gap: 2px; } body[data-look=print] .card { border-image: var(--blue) 30 fill / 9px / 2px stretch; background: none; } body[data-look=print] .card i { left: 4px; bottom: 3px; max-width: calc(100% - 8px); } body[data-look=print] .card.on { box-shadow: 0 -5px 0 var(--pick), inset 0 0 0 3px var(--pick); } body[data-look=print] .card.lost { filter: saturate(.15); }
+      body[data-look=print] #menu > div { border-image: none; padding: 0; width: min(100%, 330px); } body[data-look=print] #menu .top { padding: 15px 20px 16px; border-image: var(--sheet) 42 fill / 14px / 2px stretch; }
+      /* boards hang from each other by two cords */
+      body[data-look=print] :is(#menu .left > button, #menu details) { position: relative; margin-top: 11px; } body[data-look=print] :is(#menu .left > button, #menu details)::before { content: ''; position: absolute; left: 26px; right: 26px; top: -12px; height: 13px; border: solid #4a3626; border-width: 0 2.5px; pointer-events: none; } body[data-look=print] #menu .plain { min-height: 48px; }
+      body[data-look=print] #menu details { border: 1px solid transparent; border-image: var(--board) 36 fill / 12px / 1px stretch; padding: 4px 16px; } body[data-look=print] #menu details[open] { border-image: var(--slip) 36 fill / 12px / 1px stretch; padding-bottom: 14px; } body[data-look=print] #menu summary { min-height: 40px; display: flex; align-items: center; justify-content: center; list-style: none; } #menu summary::-webkit-details-marker { display: none; } body[data-look=print] #noted { color: var(--paper); text-align: center; margin-top: 7px; text-shadow: 0 0 5px #1c1a24, 0 0 5px #1c1a24; opacity: 1; }
+      body[data-look=print] .tag::before { box-shadow: 0 0 0 1.5px var(--ink); } body[data-look=print] .tag::after { width: 5px; margin-left: -2px; height: 18px; background: #7c5230; border: 1.5px solid var(--ink); border-top: 0; }
+      body[data-look=print] .offer canvas { border-color: var(--ink); border-radius: 1px; }
       @media (max-height: 480px) {
         #foot > * { margin-left: 0; } #foot { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 6px 10px; align-items: end; } #hint { grid-column: 1 / -1; margin: 0; } #acts { grid-column: 2; grid-row: 2; margin: 0; max-width: 400px; width: 100%; margin-left: auto; } #cards { grid-row: 2; width: 100%; }
-        #menu { place-items: center end; } #next { left: auto; width: 316px; } #news { top: auto; bottom: var(--bt); right: auto; max-width: min(360px, 48vw); } #title { right: auto; width: 380px; } #sheet > div { width: min(100%, 560px); } #places { grid-template-columns: repeat(4, 1fr); } #pick > div { width: min(100%, 620px); }
-        #body:has(.offer) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .offer { grid-template-columns: 1fr; align-content: start; } #body:has(.kind) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } #body .tip { align-self: center; } #shout { top: 34%; }
+        #menu { place-items: center end; } #next, .card2 { left: auto; width: 316px; } #army { grid-template-columns: repeat(4, 1fr); } #army button { font-size: 15px; line-height: 1.05; } #news { top: auto; bottom: var(--bt); right: auto; max-width: min(360px, 48vw); } #title { right: auto; width: 380px; } #sheet > div { width: min(100%, 560px); } #places { grid-template-columns: repeat(4, 1fr); } #pick > div { width: min(100%, 620px); }
+        #body:has(.offer) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .offer { grid-template-columns: 1fr; align-content: start; } #body:has(.kind) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } #body .tip { align-self: center; } #shout { top: 34%; }
         #end > div { width: min(100%, 600px); padding: 12px 18px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } #end :is(h2, .why, #told, #kept) { grid-column: 1 / -1; } #end .why { margin-top: 4px; } #told { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; margin-top: 8px; } #told p { margin: 6px 0 0; padding-top: 6px; } #end :is(.big, .plain) { margin-top: 10px; min-height: 48px; } #again:has(+ [hidden]) { grid-column: 1 / -1; }
       }
       @media (max-height: 480px) and (max-width: 740px) { #foot { grid-template-columns: minmax(0, 1fr) auto; } #acts button { padding: 0 10px; } }
       @media (max-height: 620px) and (max-width: 480px) { .sheet h1 { font-size: 28px; } .sheet > div { padding: 12px 14px; } .how { gap: 6px; margin-top: 10px; } .two { margin-top: 10px; } .big { margin-top: 11px; } body { font-size: 16px; } }
-      @media (prefers-reduced-motion: reduce) { .card.shaky { animation: none; background: var(--them); } }
+      @media (prefers-reduced-motion: reduce) { .painted { animation: none; } .card.shaky { animation: none; background: var(--them); } }
     </style>
   </head>
   <body data-look="print" data-mode="menu" data-view="watch">
@@ -107,7 +129,7 @@
 
     <section id="menu" class="sheet"><div>
       <div class="left">
-        <h1></h1><p id="story"></p>
+        <div class="top"><h1></h1><p id="story"></p></div>
         <div id="looks" class="two" role="group" aria-label="Look"></div>
         <button id="go" class="big" hidden></button><button id="new" class="big">Set out</button><button id="one" class="plain">One battle</button>
       </div>
@@ -123,7 +145,8 @@
     <section id="pick" class="sheet" hidden><div>
       <h2>One battle</h2>
       <div id="places" role="group" aria-label="Where"></div>
-      <div id="size" class="two" role="group" aria-label="Your army"><button data-k="1" aria-pressed="true">500 men</button><button data-k="2" aria-pressed="false">1,000 men</button></div>
+      <div id="army" role="group" aria-label="Your army"></div>
+      <div id="size" class="two" role="group" aria-label="How big"><button data-k="1" aria-pressed="true">500 men</button><button data-k="2" aria-pressed="false">1,000 men</button></div>
       <div id="fair" class="two" role="group" aria-label="The odds"><button data-fair="1" aria-pressed="true">Even fight</button><button data-fair="0" aria-pressed="false">Outnumbered</button></div>
       <div class="pair"><button id="back">Back</button><button id="play" class="go">To the field</button></div>
     </div></section>
@@ -131,6 +154,14 @@
       <button id="leave">Menu</button><div id="road" role="img"></div><p id="news"></p>
       <button id="who" class="tag"></button><button id="mine" class="tag"></button>
       <div id="next"><small></small><h2></h2><p></p><button id="march" class="big">March</button></div>
+    </section>
+    <section id="way" hidden>
+      <div id="stops"></div><button id="back2">Camp</button>
+      <div class="card2"><small></small><h2></h2><button id="go2" class="big">March</button><p></p><div id="foes" class="roll" role="img"></div><div id="win" class="roll"></div></div>
+    </section>
+    <section id="tale" hidden>
+      <button id="back3">Menu</button>
+      <div class="card2"><small></small><h2></h2><p></p><div id="got" class="roll"></div><div id="says"></div></div>
     </section>
     <section id="sheet" hidden><div><h2></h2><p></p><div id="body"></div></div></section>
     <div id="title" hidden><small></small><h2></h2><p></p></div>

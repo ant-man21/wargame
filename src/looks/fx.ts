@@ -23,7 +23,7 @@ export class Fx {
       } else if (e.t === 'charge') for (let i = 0; i < 3; i++) this.add('dust', e.x + r(2), e.y + r(2), h + 0.4, r(4), r(4), 1, 0.8, 1.6, 0.9);
       else if (e.t === 'clash') {
         if (Math.random() < 0.35) this.add('spark', e.x, e.y, h + 2, r(4), r(4), 3, 0.35, 0, 0.18);
-        if ((e.kind === 'sword' || e.kind === 'general' || e.kind === 'giant') && Math.random() < 0.6) this.add('slash', e.x, e.y, h + 2, Math.cos(e.f) * 2, Math.sin(e.f) * 2, 0, e.kind === 'giant' ? 3.4 : 1.5, 1.5, 0.2);
+        if ((e.kind === 'sword' || e.kind === 'general' || e.kind === 'giant' || e.kind === 'guard' || e.kind === 'ranger') && Math.random() < 0.6) this.add('slash', e.x, e.y, h + 2, Math.cos(e.f) * 2, Math.sin(e.f) * 2, 0, e.kind === 'giant' ? 3.4 : 1.5, 1.5, 0.2);
       } else if (e.t === 'die') for (let i = 0; i < 4; i++) this.add('blot', e.x, e.y, h + 1.8, r(6), r(6), 2 + Math.random() * 3, 0.1 + Math.random() * 0.16, 0, 0.55);
       else if (e.t === 'land' && Math.random() < 0.3) this.add('dust', e.x, e.y, h + 0.2, 0, 0, 0.5, 0.35, 0.8, 0.4);
       else if (e.t === 'gate') for (let i = 0; i < 26; i++) this.add('dust', e.x + r(9), e.y + r(3), h + Math.random() * 5, r(6), r(6), 1.5, 1.2, 1.8, 1.6);

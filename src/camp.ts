@@ -4,7 +4,10 @@ import { $ } from './hud.ts';
 import { drawIcon } from './icons.ts';
 import type { Season } from './land.ts';
 import { type Scene, type Tonight, portrait } from './looks/scene.ts';
-import { type Army, LEAST, MOST, ORDER, type Run, divide, men, next, offer, shift, take } from './run.ts';
+import { type View, prizeIcon } from './looks/vista.ts';
+import { battle } from './battles.ts';
+import { type Army, LEAST, MOST, ORDER, PRIZES, type Run, ARMIES, choose, divide, men, next, offer, prize, shift, stop, take, ways } from './run.ts';
+import type { Sim } from './sim.ts';
 import type { Kind } from './units.ts';
 import { clamp } from './util.ts';
 
@@ -12,26 +15,62 @@ const make = <T extends HTMLElement>(tag: string, cls = '', text = '') => { cons
 const icon = (k: Kind, colour: string) => { const c = make<HTMLCanvasElement>('canvas'); c.width = c.height = 72; drawIcon(c.getContext('2d')!, k, 7, 7, 58, colour); return c; };
 
 /** Who the painter should put in camp tonight. */
-export const tonight = (run: Run, season: Season): Tonight => ({ seed: run.seed, step: run.step, men: men(run), kinds: (['spear', 'bow', 'sword', 'gun'] as const).filter((k) => men(run, k)), captain: men(run, 'general') > 0, horses: men(run, 'horse') > 0, guests: run.offers, joined: run.offers.length ? null : run.took[run.took.length - 1] ?? null, season });
+export const tonight = (run: Run, season: Season): Tonight => ({ seed: run.seed, step: run.step, men: men(run), kinds: (['spear', 'guard', 'bow', 'ranger', 'sword', 'gun'] as const).filter((k) => men(run, k)), captain: men(run, 'general') > 0, horses: men(run, 'horse') > 0, guests: run.offers, joined: run.offers.length ? null : run.took[run.took.length - 1] ?? null, season });
 
-export type CampOn = { march(): void; leave(): void; took(run: Run): void };
+/** What you can see from the fork, for the painter: the ways on, and what's behind them. */
+export const view = (run: Run, season: Season): View => ({ night: tonight(run, season), near: run.rows[run.step].map((s) => s.id), beyond: (run.rows[run.step + 1] ?? []).map((s) => s.id).filter((id) => id !== 'castle'), pick: run.rows[run.step].indexOf(stop(run)) });
+const DAY = { open: 'Open battle', attack: 'Attack', defend: 'Defend', ambush: 'Ambush' };
+
+/** A painted scene with a few lines, and what you can do about it. `got`: what came of the last thing you did. */
+export type Page = { set: string; small?: string; title: string; text: string; got?: { kind?: Kind; text: string; up: boolean }[]; can: { say: string; hint?: string; no?: boolean; go: () => void }[] };
+/** What's different about a run after something happened to it. */
+export function since(a: Run, b: Run): NonNullable<Page['got']> {
+  const out: NonNullable<Page['got']> = ORDER.flatMap((k) => { const d = men(b, k) - men(a, k); return d ? [{ kind: k, text: `${d > 0 ? '+' : '\u2212'}${Math.abs(d)}`, up: d > 0 }] : []; }), g = (b.grade.spear ?? 1) - (a.grade.spear ?? 1), e = b.edge / a.edge;
+  if (g) out.push({ text: g > 0 ? 'Everybody fights better' : 'Everybody fights worse', up: g > 0 });
+  if (Math.abs(e - 1) > 0.01) out.push({ text: `${Math.round(Math.abs(1 - e) * 100)}% ${e < 1 ? 'fewer' : 'more'} of them next time`, up: e < 1 });
+  if (b.marks.length > a.marks.length) out.push({ text: 'Somebody will remember this', up: true }); return out;
+}
+
+export type CampOn = { march(): void; road(): void; chose(run: Run): Sim; back(): void; leave(): void; took(run: Run): void };
 export class Camp {
   private run!: Run; private camp: Campaign; private on: CampOn; private shut: () => void = () => {}; private marching = false;
   constructor(camp: Campaign, on: CampOn) {
     this.camp = camp; this.on = on;
     $('#who').addEventListener('click', () => this.offers()); $('#mine').addEventListener('click', () => this.army(this.run, () => this.open(this.run)));
-    $('#march').addEventListener('click', () => { if (this.run.offers.length) { this.marching = true; this.offers(); } else on.march(); });
+    $('#march').addEventListener('click', () => { if (this.run.offers.length) { this.marching = true; this.offers(); } else on.road(); });
+    $('#back2').addEventListener('click', () => on.back()); $('#go2').addEventListener('click', () => on.march());
     $('#leave').addEventListener('click', () => on.leave());
     $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) this.close(); });
   }
   /** Everything it says, from how the run stands. */
   open(run: Run): void {
-    this.run = run; const b = next(run), n = run.road.length;
-    $('#road').replaceChildren(...run.road.map((_, i) => make('i', i < run.step ? 'done' : i === run.step ? 'now' : i === n - 1 ? 'end' : '')));
+    this.run = run; const n = run.rows.length, left = n - 1 - run.step;
+    $('#road').replaceChildren(...run.rows.map((_, i) => make('i', i < run.step ? 'done' : i === run.step ? 'now' : i === n - 1 ? 'end' : '')));
     $('#road').setAttribute('aria-label', `${run.step} of ${n} battles won`);
     $('#news').textContent = run.news || (run.step ? '' : 'The castle is a long way off yet.'); $('#news').hidden = !$('#news').textContent;
     $('#who').hidden = !run.offers.length; $('#who').textContent = 'Three offers'; $('#mine').textContent = `Your ${men(run)} men`;
-    $('#next h2').textContent = b.name; $('#next p').textContent = b.brief; $('#next small').textContent = run.step === n - 1 ? 'The last battle' : `Battle ${run.step + 1} of ${n}`;
+    const many = ways(run).length; $('#next small').textContent = left ? `${left} more, then the castle` : 'The last battle'; $('#next h2').textContent = left ? (many > 1 ? 'The road forks' : 'The road goes on') : 'The castle'; $('#next p').textContent = left ? (many > 1 ? 'Look up the valley, and choose your way.' : 'There\u2019s only one way to go from here.') : 'There it is. Nobody\u2019s going round it.';
+  }
+  /** The card on the map: what's there, who's there, and what it brings. `sim`: both armies, already on the field. */
+  way(run: Run, sim: Sim): void {
+    this.run = run; const s = stop(run), b = next(run), have = new Map<Kind, number>(); for (const u of sim.units) if (u.side) have.set(u.kind, (have.get(u.kind) ?? 0) + u.total); for (const m of sim.later) have.set(m.kind, (have.get(m.kind) ?? 0) + (m.men ?? 0));
+    $('#way small').textContent = `${DAY[b.way]}${s.hard ? ', and more of them than usual' : ''}`; $('#way h2').textContent = b.name; $('#way p').textContent = b.brief;
+    $('#foes').replaceChildren(...ORDER.filter((k) => have.get(k)).map((k) => { const e = make('span', '', String(have.get(k))); e.prepend(icon(k, '#b4351f')); e.title = this.camp.unit[k]; return e; })); $('#foes').setAttribute('aria-label', `Your scouts saw: ${[...have].map(([k, n]) => `${n} ${this.camp.unit[k]}`).join(', ')}`);
+    const w = $('#win'), p = PRIZES[s.prize]; w.hidden = !p; if (p) { const c = make<HTMLCanvasElement>('canvas'); c.width = c.height = 72; prizeIcon(c.getContext('2d')!, p.kind, 7, 7, 58, '#2f5d8c'); w.replaceChildren(document.createTextNode('If you win: '), c, make('b', '', prize(run, s))); }
+  }
+  /** A board with its name in front of each place you could go to. */
+  stops(run: Run, spots: [number, number][], w: number): void {
+    const row = run.rows[run.step], all = row.map((s, i) => { const b = make<HTMLButtonElement>('button', '', battle(s.id).name); b.setAttribute('aria-pressed', String(s === stop(run))); b.addEventListener('click', () => { if (s === stop(run)) return; choose(run, i); all.forEach((o, j) => o.setAttribute('aria-pressed', String(i === j))); this.way(run, this.on.chose(run)); }); return b; });
+    $('#stops').replaceChildren(...all); all.forEach((b, i) => { const half = b.offsetWidth / 2 + 6; b.style.left = `${clamp(spots[i][0], half, w - half)}px`; b.style.top = `${spots[i][1]}px`; });
+  }
+  /** Before you set out: which army, which is also how you mean to win. */
+  styles(done: (id: string) => void): void {
+    this.show('Who marches with you?', 'Four armies, four ways to win.', ARMIES.map((s) => { const b = make<HTMLButtonElement>('button', 'offer'), t = make('span'), line = make('span', 'roll'); const have = new Map<Kind, number>(); for (const [k, n] of s.army) have.set(k, (have.get(k) ?? 0) + n); line.append(...[...have].map(([k, n]) => { const e = make('span', '', String(n)); e.prepend(icon(k, '#2f5d8c')); e.title = this.camp.unit[k]; return e; })); t.append(make('b', '', s.name), make('small', '', s.text), line); b.append(portrait({ anvil: 'spears', rush: 'ronin', rain: 'yumi', wall: 'monks' }[s.id]!, 74, '#6f86a0'), t); b.addEventListener('click', () => { this.close(); done(s.id); }); return b; }), () => {});
+  }
+  /** The card in a painted scene. */
+  tale(p: Page): void {
+    $('#tale small').textContent = p.small ?? ''; $('#tale h2').textContent = p.title; $('#tale p').textContent = p.text; $('#got').replaceChildren(...(p.got ?? []).map((g) => { const e = make('span', g.up ? 'up' : 'down', g.text); if (g.kind) { e.prepend(icon(g.kind, g.up ? '#2f5d8c' : '#b4351f')); e.title = this.camp.unit[g.kind]; } return e; }));
+    $('#says').replaceChildren(...p.can.map((c) => { const b = make<HTMLButtonElement>('button', c.hint === undefined ? 'say go' : 'say', c.say); if (c.hint) b.append(make('small', '', c.hint)); b.disabled = !!c.no; b.addEventListener('click', () => c.go()); return b; })); $('#tale .card2').scrollTop = 0;
   }
   /** Hangs the paper tags over what they belong to. */
   tags(s: Scene, w: number): void {
@@ -47,7 +86,7 @@ export class Camp {
     const run = this.run, go = this.marching;
     this.show('Three offers', 'You can take one.', run.offers.map((id) => {
       const o = offer(id), b = make<HTMLButtonElement>('button', 'offer'), t = make('span'); t.append(make('b', '', o.name), make('small', '', o.text)); b.append(portrait(id, 74, '#6f86a0'), t);
-      b.addEventListener('click', () => { take(run, id); run.news = `${o.name}: ${o.text[0].toLowerCase()}${o.text.slice(1)}.`; this.close(); this.on.took(run); if (go) this.on.march(); });
+      b.addEventListener('click', () => { take(run, id); run.news = `${o.name}: ${o.text[0].toLowerCase()}${o.text.slice(1)}.`; this.close(); this.on.took(run); if (go) this.on.road(); });
       return b;
     }), () => {});
   }
