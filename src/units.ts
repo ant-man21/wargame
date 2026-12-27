@@ -43,6 +43,8 @@ export const STATS: Record<Kind, Stat> = {
   general: { men: 16, gap: 2.7, speed: 9.8, hp: 270, atk: 66, def: 60, dmg: 44, reach: 2.6, every: 1.4, charge: 1.6, morale: 115, r: 0.9, mounted: true, skill: { secs: 3, rest: 45 } },
   giant: { men: 6, gap: 5.2, speed: 3.8, hp: 1500, atk: 70, def: 30, dmg: 105, reach: 4, every: 2.2, charge: 0.6, morale: 130, r: 1.9, skill: { secs: 3, rest: 40 } },
 };
+/** The ways to win a fight, as somebody on the other side would tell them apart: arrows and shot, riders, a wall of spears, and swords. */
+export type Trick = 'shot' | 'horse' | 'wall' | 'blade';
 export const shoots = (k: Kind) => STATS[k].range !== undefined;
 /** Men side by side when nobody has said otherwise: about twice as wide as deep. */
 export const files = (k: Kind, n: number) => (k === 'giant' ? n : Math.max(1, Math.round(Math.sqrt(n * 2))));

@@ -1,10 +1,11 @@
 // A run: five battles and then the castle, with one army that carries its losses along. No page and no drawing in here.
 import { BATTLES, battle, host } from './battles.ts';
-import { land } from './land.ts';
+import type { Knows } from './captain.ts';
+import { type Sky, land } from './land.ts';
 import { type PlaceId, place } from './places.ts';
 import { type Muster, Sim } from './sim.ts';
 import { story, tale } from './stories.ts';
-import { type Kind, STATS, files } from './units.ts';
+import { type Kind, STATS, type Trick, files } from './units.ts';
 import { clamp, rng } from './util.ts';
 
 export type Squad = { kind: Kind; men: number };
@@ -25,6 +26,14 @@ export type Run = {
   story: string | null; seen: string[]; marks: string[];
   /** How many of them there'll be next time, times the usual. */
   edge: number;
+  /** All the men he has in the valley. Whoever you kill is gone; whoever gets away is waiting at the castle. */
+  host: number;
+  /** Nights since you set out, and the weather tomorrow. */
+  day: number; sky: Sky;
+  /** Your wounded, who can't fight yet. */
+  hurt: Partial<Record<Kind, number>>;
+  /** What he's learned about how you win: the share of your kills by each trick, the last battles counting most. */
+  mind: Partial<Record<Trick, number>>;
   /** What you chose, for the notes and the end. */
   took: string[]; killed: number; lost: number;
 };
@@ -35,7 +44,9 @@ export const MOST = 9, LEAST = 10;
 export const ORDER: Kind[] = ['spear', 'guard', 'sword', 'bow', 'ranger', 'gun', 'horse', 'giant', 'general'];
 
 /** How many of them wait at each step, and how good they are. */
-export const MIGHT = [380, 455, 535, 615, 695, 775], GRADE = [0.7, 0.75, 0.78, 0.8, 0.82, 0.84];
+export const MIGHT = [380, 435, 490, 550, 610, 775], GRADE = [0.7, 0.75, 0.78, 0.8, 0.82, 0.84];
+/** All he has when you set out, how many more he raises for every day you give him, and how many fit on the castle's walls. */
+export const HOST = 2400, RAISE = 60, FULL = 820;
 
 /** Four ways to win, and the army for each. The better the men, the fewer you get. */
 export type Style = { id: string; name: string; text: string; army: [Kind, number][] };
@@ -62,13 +73,13 @@ function lay(seed: number): Stop[][] {
   return rows;
 }
 export function begin(seed: number, style = 'anvil'): Run {
-  const run: Run = { seed, step: 0, rows: lay(seed), path: [], army: first(1, style), grade: {}, quiver: 1, offers: [], news: '', story: null, seen: [], marks: [], edge: 1, took: [style], killed: 0, lost: 0 };
+  const run: Run = { seed, step: 0, rows: lay(seed), path: [], army: first(1, style), grade: {}, quiver: 1, offers: [], news: '', story: null, seen: [], marks: [], edge: 1, took: [style], killed: 0, lost: 0, host: HOST, day: 0, sky: 'clear', hurt: {}, mind: {} };
   night(run); return run;
 }
 /** A run as it was kept on the phone. One from an older version gets the road it never had; null if it's nothing of ours. */
 export function mend(old: unknown): Run | null {
   const r = old as Run | null; if (!r || !Array.isArray(r.army) || !r.army.length || !(r.step >= 0 && r.step <= LAST) || !Number.isFinite(r.seed)) return null;
-  const run: Run = { ...begin(r.seed), ...r }; if (!Array.isArray(r.rows)) { run.rows = lay(r.seed); run.path = run.rows.slice(0, r.step).map(() => 0); }
+  const run: Run = { ...begin(r.seed), ...r, host: r.host ?? Math.max(500, HOST - (r.killed || 0)) }; if (!Array.isArray(r.rows)) { run.rows = lay(r.seed); run.path = run.rows.slice(0, r.step).map(() => 0); }
   return run.rows.every((row) => row.every((s) => battle(s.id))) && run.army.every((s) => STATS[s.kind]) ? run : null;
 }
 /** Where you can go from here. */
@@ -117,7 +128,7 @@ function tidy(run: Run): void {
 }
 
 /** Where they stand when the field comes up: biggest spears in the middle, swords beside them, bows and guns behind, horses last. */
-export function stand(army: Squad[], run?: Pick<Run, 'grade' | 'quiver'>): Muster[] {
+export function stand(army: Squad[], run?: Pick<Run, 'grade' | 'quiver' | 'marks'>): Muster[] {
   const wide = (s: Squad) => { const n = s.men; return s.kind === 'spear' ? Math.max(4, Math.round(Math.sqrt(n * 5))) : s.kind === 'horse' || s.kind === 'general' ? Math.max(3, Math.round(Math.sqrt(n * 2.4))) : files(s.kind, n); };
   const cols = new Map(army.map((s) => [s, Math.min(wide(s), s.men)])), at = new Map<Squad, [number, number]>();
   const depth = (s: Squad) => Math.ceil(s.men / cols.get(s)!) * STATS[s.kind].gap, width = (s: Squad) => cols.get(s)! * STATS[s.kind].gap;
@@ -131,7 +142,7 @@ export function stand(army: Squad[], run?: Pick<Run, 'grade' | 'quiver'>): Muste
   };
   const of = (...k: Kind[]) => army.filter((s) => k.includes(s.kind)).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.men - a.men);
   let y = land.line - 6; y = row(of('spear', 'guard', 'sword', 'giant'), y, 3); y = row(of('bow', 'ranger', 'gun'), y, 4); y = row(of('horse'), y, 14); row(of('general'), y, 4);
-  return army.map((s) => ({ kind: s.kind, men: s.men, x: at.get(s)![0], y: Math.max(-82, at.get(s)![1]), cols: cols.get(s), grade: run?.grade[s.kind] ?? 1, quiver: run?.quiver ?? 1 }));
+  return army.map((s) => ({ kind: s.kind, men: s.men, x: at.get(s)![0], y: Math.max(-82, at.get(s)![1]), cols: cols.get(s), grade: run?.grade[s.kind] ?? 1, quiver: run?.quiver ?? 1, boards: s.kind === 'spear' && !!run?.marks.includes('boards') }));
 }
 
 // ---- the next battle, and what's left of you after it
@@ -139,17 +150,45 @@ export function stand(army: Squad[], run?: Pick<Run, 'grade' | 'quiver'>): Muste
 export const odds = (run: Run, s = stop(run)): number => run.edge * (s.hard ? 1.16 : 1) * (s.id === 'castle' ? (run.marks.includes('stone') ? 0.88 : 1) * (run.marks.includes('liar') ? 1.08 : 1) : 1);
 /** Makes the map of the next battle and puts both armies on it. `go` counts how often you've tried it. `same`: the map is still there. */
 export function field(run: Run, go = 0, same = false): Sim {
-  const b = next(run); if (!same) place(b.id, run.seed * 10 + run.step, run.step);
+  const b = next(run); if (!same) place(b.id, run.seed * 10 + run.step, run.step); land.sky = run.sky;
   if (b.id === 'castle' && run.marks.includes('gate')) for (const g of land.gaps) g.hp = 0; // somebody inside kept his word
-  return new Sim(stand(run.army, run), host(b, MIGHT[run.step] * odds(run), GRADE[run.step]), run.seed + run.step * 7 + go * 101, b.goal());
+  const last = b.id === 'castle', theirs = last ? host(b, (clamp(run.host, 200, FULL) / b.weight) * odds(run), GRADE[run.step] + Math.max(0, run.host - FULL) / 5000) : host(b, Math.min(MIGHT[run.step] * odds(run), run.host * 0.7), GRADE[run.step]);
+  return new Sim(stand(run.army, run), braced(theirs, knows(run)), run.seed + run.step * 7 + go * 101, b.goal());
 }
-/** Share of the fallen who were only wounded, and how many men a victory brings in. */
-const MEND = 0.6, JOIN = 40;
-/** Those who ran come back, most of the fallen get up again, others join, you get what you fought for, and the castle is a battle nearer. */
+/** What he's sure of about you: at most two things. He's had longest to think about it at the castle. */
+export function knows(run: Pick<Run, 'mind' | 'step'>): Knows {
+  const all = (Object.entries(run.mind) as [Trick, number][]).map(([t, m]) => [t, clamp((m - 0.3) / 0.35 + (run.step === LAST ? 0.2 : 0), 0, 1)] as const).filter(([, k]) => k > 0.12).sort((a, b) => b[1] - a[1]); return Object.fromEntries(all.slice(0, 2));
+}
+/** The same men, armed for you. */
+export function braced(list: Muster[], k: Knows): Muster[] {
+  const out = list.map((m) => ({ ...m })), of = (...q: Kind[]) => out.filter((m) => q.includes(m.kind)).sort((a, b) => (b.men ?? 0) - (a.men ?? 0));
+  if (k.shot) { // shields for his foot, and more riders for your archers
+    const foot = of('spear', 'guard', 'sword'); foot.slice(0, Math.ceil(foot.length * k.shot)).forEach((m) => { m.boards = true; });
+    const b = of('bow')[0]; if (b && b.men! > 24) { const n = Math.round(b.men! * 0.45); b.men! -= n; const h = of('horse')[0]; if (h) h.men! += Math.round(n * 0.6); else out.push({ kind: 'horse', men: Math.round(n * 0.6), x: b.x > 0 ? 46 : -46, y: Math.min(92, b.y + 8), grade: b.grade, post: b.post }); }
+  }
+  if (k.horse) of('sword').slice(0, k.horse > 0.5 ? 2 : 1).forEach((m) => { m.kind = 'spear'; });
+  if (k.wall) { const a = of('spear')[0]; if (a) { a.kind = 'gun'; a.men = Math.round(a.men! * 0.75); delete a.cols; } if (k.wall > 0.55) { const c = of('spear')[0]; if (c) { c.kind = 'bow'; c.men = Math.round(c.men! * 0.85); } } }
+  if (k.blade) of('sword', 'spear').slice(0, k.blade > 0.5 ? 2 : 1).forEach((m) => { m.kind = 'guard'; m.men = Math.round(m.men! * 0.8); });
+  return out;
+}
+/** He looks at how his men died. */
+export function learn(run: Run, sim: Sim): void {
+  const got: Record<Trick, number> = { shot: 0, horse: 0, wall: 0, blade: 0 }; for (const u of sim.units) if (!u.side) { got.shot += u.shot; got[u.kind === 'horse' || u.kind === 'general' ? 'horse' : u.kind === 'spear' || u.kind === 'guard' ? 'wall' : 'blade'] += u.kills - u.shot; }
+  const all = Object.values(got).reduce((a, b) => a + b, 0); if (all) for (const t of Object.keys(got) as Trick[]) run.mind[t] = (run.mind[t] ?? 0) * 0.45 + (got[t] / all) * 0.55;
+}
+/** Days go by: more men for him, your wounded get up, and the weather may turn. */
+export function wait(run: Run, days = 1): void { for (; days > 0; days--) { run.day++; run.host += RAISE; heal(run, 0.6); } sky(run); }
+export function heal(run: Run, share: number): void { for (const k of ORDER) { const n = run.hurt[k] ?? 0, up = n < 8 ? n : Math.round(n * share); if (up) { add(run, k, up); run.hurt[k] = n - up; } } }
+export const wounded = (run: Run): number => ORDER.reduce((n, k) => n + (run.hurt[k] ?? 0), 0);
+const sky = (run: Run) => { const r = rng(run.seed * 401 + run.day * 53 + run.step * 7); for (let i = 0; i < 3; i++) r(); const v = r(); run.sky = !run.step || v < 0.58 ? 'clear' : v < 0.84 ? 'rain' : 'fog'; };
+/** Of those who fell, some get up again at once, and some need days. The rest stay where they are. */
+const FIT = 0.4, HURT = 0.35;
+/** Those who ran come back, some of the fallen get up again, you get what you fought for, he counts what he has left, and the castle is a battle nearer. */
 export function won(run: Run, sim: Sim): void {
   const us = sim.units.filter((u) => u.side === 0), s = stop(run); run.path = [...run.path.slice(0, run.step), run.rows[run.step].indexOf(s)];
-  run.army = us.map((u) => { const fell = u.total - u.men.length; run.lost += fell - Math.round(fell * MEND); return { kind: u.kind, men: u.men.length + Math.round(fell * MEND) }; });
-  const all = men(run); for (const q of run.army) if (q.kind !== 'general' && q.kind !== 'giant') q.men += Math.round((JOIN * q.men) / all);
+  run.day++; heal(run, 0.5); const hurt = { ...run.hurt };
+  run.army = us.map((u) => { const fell = u.total - u.men.length, fit = Math.round(fell * FIT), bad = Math.round(fell * HURT); run.lost += fell - fit - bad; hurt[u.kind] = (hurt[u.kind] ?? 0) + bad; return { kind: u.kind, men: u.men.length + fit }; }); run.hurt = hurt;
+  run.host = Math.max(150, run.host - sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0)); learn(run, sim);
   run.killed += us.reduce((n, u) => n + u.kills, 0); run.edge = 1; PRIZES[s.prize]?.take(run, much(run, s)); run.step++; tidy(run); if (run.step <= LAST) night(run);
 }
 /** What winning a place brings: more further on, and more where it's hard. */
@@ -178,12 +217,14 @@ export const OFFERS: Offer[] = [
   { id: 'fletcher', name: 'A fletcher', text: 'Archers and guns shoot half as long again', kind: 'bow', ok: (r) => r.quiver < 2 && men(r, 'bow') + men(r, 'gun') + men(r, 'ranger') > 30, take: (r) => { r.quiver += 0.5; } },
   { id: 'smith', name: 'A swordsmith', text: 'Samurai, naginatas and cavalry hit much harder', kind: 'sword', ok: (r) => men(r, 'sword') + men(r, 'ranger') + men(r, 'guard') + men(r, 'horse') > 30, take: (r) => better(r, 0.18, 'sword', 'ranger', 'guard', 'horse') },
   { id: 'spears', name: 'Longer spears', text: 'Your spears are much harder to break', kind: 'spear', ok: (r) => men(r, 'spear') > 60, take: (r) => better(r, 0.16, 'spear') },
-  { id: 'drill', name: 'Drill until dark', text: 'Everybody gets a little better', take: (r) => better(r, 0.07, ...ORDER) },
-  { id: 'healer', name: 'A healer', text: 'One in six more of every unit is back on his feet', ok: (r) => r.step > 0, take: (r) => { for (const s of r.army) s.men += Math.round(s.men / 6); } },
+  { id: 'drill', name: 'Drill for a day', text: 'Everybody gets better, and he has a day more', take: (r) => { better(r, 0.09, ...ORDER); wait(r); } },
+  { id: 'boards', name: 'A carpenter', text: 'Wooden shields for your spears: arrows and shot from the front hardly hurt them', kind: 'spear', ok: (r) => men(r, 'spear') >= 60 && !r.marks.includes('boards'), take: (r) => { r.marks.push('boards'); } },
+  { id: 'actors', name: 'Travelling players', text: 'They march about in your coats. He forgets what he knew about you', ok: (r) => Object.keys(knows(r)).length > 0, take: (r) => { r.mind = {}; } },
+  { id: 'healer', name: 'A healer', text: 'All your wounded are back on their feet, and a few you\u2019d given up on', ok: (r) => wounded(r) > 24, take: (r) => { heal(r, 1); for (const s of r.army) s.men += Math.round(s.men / 20); } },
 ];
 export const offer = (id: string) => OFFERS.find((o) => o.id === id)!;
 function night(run: Run): void {
-  const r = dice(run, 5); run.news = '';
+  const r = dice(run, 5); run.news = ''; sky(run);
   if (run.step > 2 && run.marks.includes('kind') && !run.marks.includes('paid')) { run.marks.push('paid'); add(run, 'spear', 30); run.news = 'Thirty more from the village you helped. They remembered.'; }
   run.offers = OFFERS.filter((o) => !o.ok || o.ok(run)).map((o) => [r(), o.id] as const).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, id]) => id);
   run.story = tale(run, r)?.id ?? null;

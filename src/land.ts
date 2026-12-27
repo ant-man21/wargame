@@ -5,6 +5,8 @@ import { clamp, smooth } from './util.ts';
 /** Where units may stand. */
 export const FIELD = { x: 56, south: -88, north: 96 };
 export type Season = 'spring' | 'summer' | 'autumn' | 'snow' | 'dusk';
+/** Rain spoils powder and bowstrings, and nothing burns. In fog nobody shoots or sees far. */
+export type Sky = 'clear' | 'rain' | 'fog';
 /** `flat` squashes it from north to south. */
 export type Hill = { x: number; y: number; r: number; h: number; flat?: number };
 export type Spot2 = { x: number; y: number; r: number };
@@ -37,6 +39,8 @@ export type Land = {
   /** Bridges, or gates and breaches. */
   gaps: Gap[];
   props: Prop[];
+  /** Clear if nothing's said. */
+  sky?: Sky;
 };
 
 export let land: Land;

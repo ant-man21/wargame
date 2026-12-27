@@ -1,22 +1,24 @@
 // Plays battles and whole runs with different kinds of player, and says who wins. No drawing.
 //   node scripts/odds.ts run 12 one 0            twelve runs, from seed 0: how far each got
 //   node scripts/odds.ts village 12 one 0 3      one battle twelve times, as the fourth of a run (without the last number: where it usually comes)
+//   ARMY="spear186 guard154 ranger114+127" fights that one battle with exactly this army, written as in the owner's notes
+//   KNOWS="shot1 wall0.5" is what he's learned about you, SKY=rain or fog the weather, and FOES=700 how many there'd be on open ground
 //   a style as another word plays that army: anvil, rush, rain, wall
-//   players: way (an order every 2.6 seconds, the way that army wants it), one (one order every five seconds), owner (how the owner fought at first), stand (the same, but the spears don't move), nothing, charge
+//   players: way (an order every 2.6 seconds, the way that army wants it), one (one order every five seconds), owner (how the owner fought at first), stand (the same, but the spears don't move), nothing, charge, kite (shoots from as far as it can and lets nobody else fight)
 import { BATTLES, battle, host } from '../src/battles.ts';
 import { Captain } from '../src/captain.ts';
-import { barY, land, thick } from '../src/land.ts';
+import { type Sky, barY, land, thick } from '../src/land.ts';
 import { type PlaceId, place } from '../src/places.ts';
-import { GRADE, MIGHT, ARMIES, type Run, answer, begin, choose, field, join, men, next, odds, roll, split, stand, take, ways, won } from '../src/run.ts';
+import { GRADE, MIGHT, ARMIES, type Run, braced, knows, wait, wounded, answer, begin, choose, field, join, men, next, odds, roll, split, stand, take, ways, won } from '../src/run.ts';
 import { Sim, type Unit } from '../src/sim.ts';
 import { story } from '../src/stories.ts';
-import { shoots } from '../src/units.ts';
+import { type Kind, shoots } from '../src/units.ts';
 
 const [what = 'run', count = '8', who = 'one', start = '0', step = ''] = process.argv.slice(2), n = +count, from = +start;
 const d = (a: Unit, b: Unit) => Math.hypot(a.cx - b.cx, a.cy - b.cy), near = (u: Unit, foes: Unit[]) => foes.reduce((b, f) => (d(u, f) < d(u, b) ? f : b));
 /** Seconds of battle between the orders of somebody playing with one finger. */
 const THUMB = 5;
-let thumb = 0, eager = 0, holding = false;
+let thumb = 0, eager = 0, holding = false, mind: ReturnType<typeof knows> = {};
 type Play = (s: Sim, mine: Unit[], foes: Unit[]) => void;
 
 /** They stand and wait for you: shoot first, then the spears, then the rest, and the horses at whoever shoots. */
@@ -68,6 +70,14 @@ players.way = (s, mine, foes) => {
   if (g.kind === 'take' && !foes.some((f) => Math.hypot(f.cx - g.x, f.cy - g.y) < g.r + f.r)) { const u = mine.filter((q) => !shoots(q.kind) && q.contact < 0.05 && Math.hypot(q.cx - g.x, q.cy - g.y) > 7).sort((a, b) => b.men.length - a.men.length)[0]; if (u) { s.follow(u, [{ x: g.x, y: g.y }], null); return; } }
   const spear = mine.filter((u) => u.kind === 'spear' && idle(u) && u.contact < 0.05).sort((a, b) => a.near - b.near)[0]; if (spear && (posted || eager > 14) && !home) s.attack(spear, near(spear, foes));
 };
+/** How the owner took the castle with yumi samurai: everybody who shoots goes to where they just reach, and the rest stand and watch until somebody comes. */
+players.kite = (s, mine, foes) => {
+  if (s.time < thumb) return; thumb = s.time + 2.6; const idle = (u: Unit) => !u.foe || u.foe.state !== 'ok', bows = mine.filter((u) => shoots(u.kind) && u.men.some((m) => m.ammo > 0));
+  const caught = bows.find((u) => u.kind === 'ranger' && u.near < 8 && !u.on && !u.rest); if (caught) { s.skill(caught); return; }
+  const lazy = bows.filter(idle); if (lazy.length) { for (const u of lazy) s.attack(u, near(u, foes)); return; }
+  const threat = foes.filter((f) => bows.some((b) => d(b, f) < 34) || f.contact > 0.1), help = mine.find((u) => !shoots(u.kind) && idle(u) && u.contact < 0.05 && threat.length); if (help) { s.attack(help, near(help, threat)); return; }
+  if (!bows.length || eager > 45) { thumb = 0; players.way(s, mine, foes); }
+};
 /** What a sensible person does with their army first. `whole` as the last word: never splits the spears. */
 const style = ARMIES.find((q) => process.argv.includes(q.id))?.id ?? 'anvil', whole = process.argv.includes('whole'), sides = (id: string) => id === 'forest' || id === 'raid';
 const share = (run: Run, id: string) => { while (run.army.filter((q) => q.kind === 'spear').length > 1) join(run, 'spear'); if (whole) return; if (id === 'bridges') split(run, 'spear'); if (sides(id)) { split(run, 'spear'); split(run, 'spear'); } };
@@ -82,7 +92,7 @@ function ready(s: Sim, id: string): void {
 const play = players[who]; let spent = 0, steps = 0;
 function fight(s: Sim, id: string): void {
   holding = id === 'hill' || id === 'bridges';
-  ready(s, id); const c = new Captain(s, 1); s.deploy = false; s.time = 0; thumb = 5; eager = 0; let t = 0;
+  ready(s, id); const c = new Captain(s, 1, mind); s.deploy = false; s.time = 0; thumb = 5; eager = 0; let t = 0;
   while (s.winner === null && s.time < 420) {
     const a = performance.now(); s.step(1 / 30); spent += performance.now() - a; steps++;
     c.update(1 / 30); s.events.length = 0;
@@ -99,7 +109,8 @@ if (what === 'run') {
     while (run.step < run.rows.length) {
       const s0 = story(run.story ?? ''); if (s0) { let c = k++ % s0.choices.length; while (s0.choices[c].ok && !s0.choices[c].ok!(run)) c = (c + 1) % s0.choices.length; answer(run, c); }
       take(run, [...LIKES[style], ...run.offers].find((o) => run.offers.includes(o))!); choose(run, ways(run)[k % ways(run).length]);
-      const id = next(run).id; share(run, id); const had = men(run), edge = odds(run), s = field(run); fight(s, id); stuck(s); road.push(`${id} ${had}v${s.units.reduce((q, u) => q + u.side * u.total, 0)}${edge === 1 ? '' : ` x${edge.toFixed(2)}`} ${s.winner === 0 ? 'won' : 'LOST'} ${s.time.toFixed(0)}s left ${s.count(0)}`);
+      if (wounded(run) > 45 || (run.sky !== 'clear' && style === 'rain')) wait(run); mind = knows(run);
+      const id = next(run).id; share(run, id); const had = men(run), edge = odds(run), s = field(run); fight(s, id); stuck(s); road.push(`${id} ${had}v${s.units.reduce((q, u) => q + u.side * u.total, 0)}${edge === 1 ? '' : ` x${edge.toFixed(2)}`}${run.sky === 'clear' ? '' : ` ${run.sky}`}${Object.keys(mind).length ? ` knows ${Object.entries(mind).map(([a, q]) => `${a}${q!.toFixed(1)}`).join('+')}` : ''} ${s.winner === 0 ? 'won' : 'LOST'} ${s.time.toFixed(0)}s left ${s.count(0)}, he has ${run.host}`);
       if (s.winner !== 0) break; won(run, s);
     }
     got.push(run.step); console.log(`  run ${i + 1}: ${road.join(' | ')}`);
@@ -109,8 +120,8 @@ if (what === 'run') {
   let w = 0, secs = 0, left = 0, theirs = 0, wins = 0; const at = step && +step >= 0 ? +step : b.id === 'meadow' ? 0 : b.id === 'castle' ? 5 : 2;
   for (let i = from; i < from + n; i++) {
     const run = begin(i + 1, style); for (let k = 0; k < at; k++) for (const s of run.army) s.men = Math.round(s.men * 1.09); // what a run usually brings in
-    share(run, b.id);
-    place(b.id, i * 10 + at, at); const s = new Sim(stand(run.army, run), host(b, MIGHT[at], GRADE[at]), i + 1, b.goal()); fight(s, b.id); stuck(s);
+    if (process.env.ARMY) run.army = process.env.ARMY.split(' ').flatMap((q) => { const [, kind, sizes] = /^([a-z]+)([\d+]+)$/.exec(q)!; return sizes.split('+').map((m) => ({ kind: kind as Kind, men: +m })); }); else share(run, b.id);
+    place(b.id, i * 10 + at, at); land.sky = (process.env.SKY ?? 'clear') as Sky; if (process.env.KNOWS) mind = Object.fromEntries(process.env.KNOWS.split(' ').map((q) => [q.replace(/[\d.]/g, ''), +q.replace(/[a-z]/g, '')])); const s = new Sim(stand(run.army, run), braced(host(b, +(process.env.FOES ?? MIGHT[at]), GRADE[at]), mind), i + 1, b.goal()); fight(s, b.id); stuck(s);
     if (s.winner === 0) { w++; wins += s.count(0); } secs += s.time; left += s.count(0); theirs += s.count(1);
     if (n < 3) console.log(`  ${roll(run.army)}; they were ${s.units.filter((u) => u.side).map((u) => `${u.kind}${u.total}-${u.kills}`).join(' ')}; yours killed ${s.units.filter((u) => !u.side).map((u) => `${u.kind}${u.kills}`).join(' ')}`);
   }
