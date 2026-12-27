@@ -56,7 +56,7 @@
       .big { display: block; width: 100%; margin-top: 16px; min-height: 54px; font-size: 22px; background: var(--on); color: var(--onink); } .plain { display: block; width: 100%; margin-top: 8px; }
       #told p { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); } #told { margin-top: 12px; } #told b { font-weight: 400; text-align: right; } #kept, #noted { font-size: 15px; opacity: .8; text-wrap: balance; } #fair { margin-top: 8px; }
       #paused { position: fixed; top: calc(var(--t) + 54px); left: var(--l); right: var(--rt); max-width: 372px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
-      #paused p { margin: 0; grid-column: 1 / -1; } #paused b { font-weight: 400; color: var(--them); } #pace { font-size: 15px; opacity: .8; }
+      #paused p { margin: 0; grid-column: 1 / -1; } #paused b { font-weight: 400; color: var(--them); } #pace { font-size: 15px; opacity: .8; } claude-share { grid-column: 1 / -1; --claude-color: var(--ink); --claude-height: 44px; }
       #sorry { position: fixed; inset: 40% 24px auto; text-align: center; color: #fff; }
       @media (max-height: 480px) {
         #foot > * { margin-left: 0; } #foot { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 6px 10px; align-items: end; } #hint { grid-column: 1 / -1; margin: 0; } #acts { grid-column: 2; grid-row: 2; margin: 0; max-width: 400px; width: 100%; margin-left: auto; } #cards { grid-row: 2; width: 100%; }
@@ -91,7 +91,7 @@
       </ul>
       <div class="last"><button id="play" class="big">To the field</button><p id="noted" hidden>Your taps in battle are saved so Claude can see how it played.</p></div>
     </div></section>
-    <section id="paused" hidden><p><b>Paused.</b> You can still give orders.</p><button id="resume" class="go">Go on</button><button id="quit">Leave</button><p id="pace"></p></section>
+    <section id="paused" hidden><p><b>Paused.</b> You can still give orders.</p><button id="resume" class="go">Go on</button><button id="quit">Leave</button><p id="pace"></p><claude-share></claude-share></section>
     <section id="end" class="sheet" hidden><div><h2></h2><div id="told"></div><p id="kept" hidden></p><button id="again" class="big">Fight again</button><button id="change" class="plain">Change your army</button></div></section>
     <script type="module" src="/src/main.ts"></script>
   </body>

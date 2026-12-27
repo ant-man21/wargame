@@ -2,7 +2,7 @@
 //   node scripts/notes.ts file        one JSON document per line, as db_list with as_file saves it
 import { readFileSync } from 'node:fs';
 
-type Seen = { t: number; you: number; them: number; fps: number; u: Map<string, { n: number; what: string; foe: string; hot: boolean; x: number; y: number; nerve: number }> };
+type Seen = { t: number; you: number; them: number; fps: number; work: number; u: Map<string, { n: number; what: string; foe: string; hot: boolean; x: number; y: number; nerve: number }> };
 for (const row of readFileSync(process.argv[2], 'utf8').split('\n')) {
   const open = row.indexOf('{"'); if (open < 0) continue;
   let doc: { id?: string; data?: { log?: string; [k: string]: unknown } }; try { doc = JSON.parse(row.slice(open)); } catch { continue; }
@@ -10,12 +10,12 @@ for (const row of readFileSync(process.argv[2], 'utf8').split('\n')) {
   const lines = b.log.split('\n').map((l) => { const [real, at, ...rest] = l.split(' '); return { real: +real, t: +at || 0, text: rest.join(' ') }; }), acts = lines.filter((l) => !l.text.startsWith('= '));
   const seen: Seen[] = lines.filter((l) => l.text.startsWith('= ')).map((l) => {
     const [, men, fps, ...us] = l.text.split(' '), [you, them] = men.split('/').map(Number);
-    return { t: l.t, you, them, fps: +fps.slice(3), u: new Map(us.map((s) => { const m = /^(.+):(\d+)([hma!])(\d*)(\*?)@(-?[\d.]+),(-?[\d.]+)~(-?[\d.]+)$/.exec(s); return m ? [m[1], { n: +m[2], what: m[3], foe: m[4], hot: !!m[5], x: +m[6], y: +m[7], nerve: +m[8] }] as const : [s, { n: 0, what: '?', foe: '', hot: false, x: 0, y: 0, nerve: 0 }] as const; })) };
+    return { t: l.t, you, them, fps: parseFloat(fps.slice(3)), work: +(fps.split('/')[1] ?? 0), u: new Map(us.map((s) => { const m = /^(.+):(\d+)([hma!])(\d*)(\*?)@(-?[\d.]+),(-?[\d.]+)~(-?[\d.]+)$/.exec(s); return m ? [m[1], { n: +m[2], what: m[3], foe: m[4], hot: !!m[5], x: +m[6], y: +m[7], nerve: +m[8] }] as const : [s, { n: 0, what: '?', foe: '', hot: false, x: 0, y: 0, nerve: 0 }] as const; })) };
   });
   const last = lines[lines.length - 1], count = (r: RegExp) => acts.filter((l) => r.test(l.text)).length;
   console.log(`\n${doc.id}  ${b.men} men, ${b.odds}, version ${b.version}: ${b.result} after ${last.t.toFixed(0)}s (${last.real.toFixed(0)}s with the phone in hand)`);
   console.log(`men      ${seen.filter((_, i) => i % 3 === 0).map((s) => `${s.t.toFixed(0)}s ${s.you}/${s.them}`).join('  ')}`);
-  console.log(`speed    ${Math.min(...seen.map((s) => s.fps))} to ${Math.max(...seen.map((s) => s.fps))} pictures a second`);
+  console.log(`speed    ${Math.min(...seen.map((s) => s.fps))} to ${Math.max(...seen.map((s) => s.fps))} pictures a second, our own code up to ${Math.max(...seen.map((s) => s.work))}ms each${acts.filter((l) => l.text.startsWith('picture')).map((l) => `; ${l.text}`).join('')}`);
   console.log(`gave     ${count(/^tap .* attack|^pull .* attack/)} attacks, ${count(/^line/)} lines, ${count(/^pull (?!.*attack)|^tap .* go/)} marches, ${count(/^skill (?!not)/)} skills, ${count(/^halt/)} halts`);
   console.log(`took     ${count(/^undo/)} undone, ${count(/^deselect/)} deselects, ${count(/cancelled/)} cancelled, ${count(/too short/)} smudged, ${count(/^skill not/)} skills not ready, ${count(/move the map|zoom/)} map moves, ${count(/^watch/)} watches`);
   // somebody was picked, then a tap hit nothing: what did they want there?

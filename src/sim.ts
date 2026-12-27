@@ -37,6 +37,8 @@ export type Unit = {
   kills: number; wave: 1 | 2; grade: number;
   /** Metres to the nearest enemy still fighting. */
   near: number;
+  /** Told to go for somebody else in the middle of a fight: for this many seconds they push past whoever is in the way. */
+  free: number;
 };
 /** What a unit had been told, so an order can be taken back. */
 export type Told = Pick<Unit, 'order' | 'foe' | 'path' | 'then' | 'turned' | 'tx' | 'ty' | 'f' | 'cols' | 'on'>;
@@ -81,7 +83,7 @@ export class Sim {
   }
   private muster(m: Muster, side: Side): void {
     const s = STATS[m.kind], n = m.men ?? s.men, f = side ? -Math.PI / 2 : Math.PI / 2;
-    const u: Unit = { id: this.units.length, kind: m.kind, side, men: [], total: n, x: m.x, y: m.y, f, cols: files(m.kind, n), tx: m.x, ty: m.y, order: 'hold', foe: null, path: [], then: null, turned: false, near: 99, cx: m.x, cy: m.y, r: 8, morale: s.morale * (m.grade ?? 1), state: 'ok', since: 0, rallied: false, contact: 0, lag: 0, calm: 9, on: 0, rest: 0, kills: 0, wave: m.wave ?? 1, grade: m.grade ?? 1 };
+    const u: Unit = { id: this.units.length, kind: m.kind, side, men: [], total: n, x: m.x, y: m.y, f, cols: files(m.kind, n), tx: m.x, ty: m.y, order: 'hold', foe: null, path: [], then: null, turned: false, near: 99, cx: m.x, cy: m.y, r: 8, morale: s.morale * (m.grade ?? 1), state: 'ok', since: 0, rallied: false, contact: 0, lag: 0, calm: 9, on: 0, rest: 0, kills: 0, wave: m.wave ?? 1, grade: m.grade ?? 1, free: 0 };
     for (let k = 0; k < n; k++) {
       const p = slot(u, s.gap, n, k);
       u.men.push({ id: this.ids++, u, x: p.x, y: p.y, px: p.x, py: p.y, sx: p.x, sy: p.y, vx: 0, vy: 0, f, hp: s.hp, slot: k, foe: null, think: this.rand() * 0.3, cd: this.rand() * s.every, load: this.rand() * 1.5, ammo: s.ammo ?? 0, run: 0, blow: 9, walk: this.rand() * 6, hurt: 9, dead: false });
@@ -114,12 +116,15 @@ export class Sim {
   private wheel(u: Unit, f: number): void { if (Math.abs(turn(u.f, f)) > 0.9) { u.f = f; this.dress(u); } }
   attack(u: Unit, foe: Unit): void {
     if (u.state !== 'ok' || foe.state === 'gone' || this.deploy) return;
+    if (u.contact > 0.1 && this.apart(u, foe) > 3) u.free = 3;
     if (u.order === 'attack' && u.foe === foe) return;
     Object.assign(u, { order: 'attack', foe, path: [], then: null, x: u.cx, y: u.cy });
     const f = Math.atan2(foe.cy - u.cy, foe.cx - u.cx);
     if (Math.abs(turn(u.f, f)) > 0.9) { u.f = f; this.dress(u); }
     if (u.kind === 'spear' && u.on) u.on = 0; // you can't chase behind a spear wall
   }
+  /** Metres of open ground between two units, about. */
+  private apart(a: Unit, b: Unit): number { return Math.hypot(a.cx - b.cx, a.cy - b.cy) - a.r - b.r; }
   hold(u: Unit): void { Object.assign(u, { order: 'hold', foe: null, path: [], then: null, x: u.cx, y: u.cy, tx: u.cx, ty: u.cy }); }
   told(u: Unit): Told { return { order: u.order, foe: u.foe, path: [...u.path], then: u.then, turned: u.turned, tx: u.tx, ty: u.ty, f: u.f, cols: u.cols, on: u.on }; }
   /** Back to what they were doing before. Men who stood somewhere walk back there. */
@@ -184,6 +189,7 @@ export class Sim {
     }
     u.near = 99;
     if (!this.deploy) for (const v of this.units) if (v.side !== u.side && v.state !== 'gone' && v.men.length) u.near = Math.min(u.near, Math.hypot(v.cx - u.cx, v.cy - u.cy) - v.r - r);
+    u.free = u.order === 'attack' && u.foe && this.apart(u, u.foe) > 3 ? Math.max(0, u.free - dt) : 0;
     u.r = r; u.lag = lag / n; u.contact = near / n; u.calm += dt; u.since += dt;
     if (u.on > 0 && s.skill.secs) u.on = Math.max(0, u.on - dt);
     if (u.rest > 0) u.rest = Math.max(0, u.rest - dt);
@@ -242,7 +248,7 @@ export class Sim {
       return;
     }
     if (u.order === 'move' && u.turned) u.f += clamp(turn(u.f, Math.atan2(gy - u.y, gx - u.x)), -1.8 * dt, 1.8 * dt);
-    let v = this.pace(u, s) * (u.order === 'attack' && u.contact > 0.12 ? 0.22 : 1);
+    let v = this.pace(u, s) * (u.order === 'attack' && !u.free && u.contact > 0.12 ? 0.22 : 1);
     if (u.lag > 3.5) v *= clamp(1.7 - u.lag / 5, 0.15, 1);
     const k = Math.min(d - stop, v * dt) / d;
     u.x += (gx - u.x) * k; u.y += (gy - u.y) * k;
@@ -262,7 +268,7 @@ export class Sim {
     if (u.near > 14) m.foe = null;
     else if (!rout && m.think <= 0) {
       m.think = 0.25 + this.rand() * 0.15;
-      m.foe = this.nearest(m, wall || u.order === 'move' ? s.reach + 1.2 : u.order === 'attack' ? 7.5 : 5.5);
+      m.foe = this.nearest(m, wall || u.free || u.order === 'move' ? s.reach + 1.2 : u.order === 'attack' ? 7.5 : 5.5);
     }
     let gx: number, gy: number, max = this.pace(u, s) * 1.25, still = false;
     if (rout) { gx = m.x + (m.x - u.cx) * 0.1; gy = u.side ? 200 : -200; max = s.speed * 1.12; m.foe = null; }
@@ -272,8 +278,8 @@ export class Sim {
         const d = dist(m, m.foe) - STATS[m.foe.u.kind].r - s.r;
         if (d <= s.reach) {
           if (m.cd <= 0) { this.strike(m, m.foe); m.cd = s.every * PACE * (0.8 + this.rand() * 0.4); }
-          still = u.order !== 'move' && d < s.reach * 0.8;
-        } else if (u.order !== 'move' && !wall && Math.hypot(m.foe.x - m.sx, m.foe.y - m.sy) < (u.order === 'attack' ? 16 : 7)) { gx = m.foe.x; gy = m.foe.y; }
+          still = u.order !== 'move' && !u.free && d < s.reach * 0.8;
+        } else if (u.order !== 'move' && !u.free && !wall && Math.hypot(m.foe.x - m.sx, m.foe.y - m.sy) < (u.order === 'attack' ? 16 : 7)) { gx = m.foe.x; gy = m.foe.y; }
       } else if (s.range) this.shoot(m, u, s, dt);
     }
     // ---- feet

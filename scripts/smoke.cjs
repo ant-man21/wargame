@@ -43,6 +43,7 @@ const check = (ok, what, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
     say((await picked()) === 0, 'an order lets go of the men');
     await page.tap('#acts .undo'); await frames(1); const undone = await unit(1); say(Math.abs(undone.ty - was.ty) < 0.5 && Math.abs(undone.tx - was.tx) < 0.5, 'Undo sends them back');
     await page.touchscreen.tap(...(await card(1))); say((await picked()) === 1, 'a card picks'); await page.tap('#acts .drop'); say((await picked()) === 0, 'Deselect lets go');
+    for (const i of [6, 7]) await page.touchscreen.tap(...(await flag(i))); const two = await picked(); await page.touchscreen.tap(...(await flag(6))); say(two === 2 && (await picked()) === 1, 'taps on the field add up, and a second tap drops one'); await page.tap('#acts .drop');
     // ---- the fight
     const cam = () => get(() => ({ ...window.__game.cam })), orders = () => get(() => window.__game.sim.units.filter((u) => u.side === 0).map((u) => u.order).join());
     await page.tap('#acts .go'); await frames(); say(await get(() => window.__game.mode === 'fight' && !window.__game.sim.deploy), 'the battle begins');

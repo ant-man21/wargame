@@ -144,7 +144,7 @@ function tap(x: number, y: number): void {
   if (watching) { const u = over.flag(x, y, 0) ?? over.men(look.pick(x, y), mine()); if (u) { note(`tap ${at} from watching, pick ${called(u)}`); hud.picked.add(u); watch(false, u); changed(); } return; }
   const u = under(x, y);
   if (u?.side) { did.attack = true; order([...hud.picked], `tap ${at} attack ${called(u)} with`, () => { for (const v of hud.picked) sim.attack(v, u); }); }
-  else if (u) { const had = hud.picked.has(u); if (had) hud.picked.delete(u); else { hud.picked.clear(); hud.picked.add(u); } note(`tap ${at} ${had ? 'drop' : 'pick'} ${called(u)}`); changed(); }
+  else if (u) { const had = hud.picked.has(u); if (had) hud.picked.delete(u); else hud.picked.add(u); note(`tap ${at} ${had ? 'drop' : 'pick'} ${called(u)}`); changed(); }
   else if (hud.picked.size) { const us = [...hud.picked], to_ = inField(look.pick(x, y)); order(us, `tap ${at} go`, () => { for (const { u: v, path } of routes(us, [to_])) sim.follow(v, path, null); }); }
   else {
     // twice on open ground: closer, or back to the whole field
@@ -229,7 +229,7 @@ function steady(real: number): void {
   else return;
   resize();
 }
-let last = performance.now(), count = 0, every = 1, fps = 60;
+let last = performance.now(), count = 0, every = 1, fps = 60, work = 0;
 function frame(now: number): void {
   const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -238,7 +238,7 @@ function frame(now: number): void {
   clock += dt; if (!paused) time += dt;
   rate += ((paused ? 0 : mode !== 'fight' ? 1 : plan ? SLOW : hud.picked.size ? THINK : 1) - rate) * Math.min(1, dt * 14);
   for (owed = Math.min(owed + dt * (paused ? 0 : rate), STEP * 4); owed >= STEP; owed -= STEP) { sim.step(STEP); if (mode === 'fight') captain.update(STEP); fx.update(sim, STEP); sim.events.length = 0; }
-  if (mode === 'fight') notes.look(sim, fps);
+  if (mode === 'fight') notes.look(sim, fps, work);
   if (mode === 'fight' && sim.winner !== null) { note(sim.winner ? 'lost' : 'won'); notes.save(sim.winner ? 'lost' : 'won'); hud.picked.clear(); plan = null; to('over'); }
   if (mode === 'over' && !shown && sim.time - sim.ended > 3) finish();
   // a finger near the edge pulls the picture along
@@ -249,6 +249,7 @@ function frame(now: number): void {
   $('#over').style.opacity = mode === 'menu' ? '0' : '1';
   if (look) over.draw({ sim, cam, picked: hud.picked, plan, time, deploy: mode === 'deploy', watch: watching, clear: clear() });
   if (++count % 10 === 0) { for (const u of hud.picked) if (u.state !== 'ok') hud.picked.delete(u); refresh(); }
+  work += (performance.now() - now - work) * 0.05;
 }
 requestAnimationFrame(frame);
 /** A handle for tests. */
