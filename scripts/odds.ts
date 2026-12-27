@@ -1,14 +1,17 @@
 // Plays the battle with different kinds of player and says who wins. No drawing.
-//   npm run odds                 all of them        node scripts/odds.ts 12 plan 2   (twice the men)
+//   npm run odds                 all of them        node scripts/odds.ts 12 plan 2 0 even   (twelve battles, twice the men, from seed 0, a fair fight)
 import { Sim, type Unit } from '../src/sim.ts';
 import { Captain } from '../src/captain.ts';
-import { THEIRS, YOURS, heads, swell } from '../src/armies.ts';
+import { MATCH, THEIRS, YOURS, heads, swell } from '../src/armies.ts';
 import { shoots } from '../src/units.ts';
 
-const n = +(process.argv[2] ?? 12), only = process.argv[3] ?? '', size = +(process.argv[4] ?? 1), from = +(process.argv[5] ?? 0);
+const n = +(process.argv[2] ?? 12), only = process.argv[3] ?? '', size = +(process.argv[4] ?? 1), from = +(process.argv[5] ?? 0), FOES = process.argv[6] === 'even' ? MATCH : THEIRS;
 const d = (a: Unit, b: Unit) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
 const near = (u: Unit, foes: Unit[]) => foes.reduce((b, f) => (d(u, f) < d(u, b) ? f : b));
 
+/** Seconds between the orders of somebody playing with one finger. */
+const THUMB = 5;
+let thumb = 0;
 /** What each player does, about twice a second. */
 type Play = (s: Sim, mine: Unit[], foes: Unit[]) => void;
 const shooters: Play = (s, mine, foes) => { for (const u of mine) if (shoots(u.kind) && !u.rest && d(u, near(u, foes)) < 36) s.skill(u); };
@@ -17,6 +20,18 @@ const players: Record<string, Play> = {
   'does nothing': () => {},
   'charges everybody': (s, mine, foes) => mine.forEach((u) => { if (!u.foe || u.foe.state !== 'ok') s.attack(u, near(u, foes)); }),
   'only uses skills': (s, mine, foes) => { shooters(s, mine, foes); wall(s, mine, foes); for (const u of mine) if (u.kind === 'general' && !u.rest && s.units.some((v) => v.side === 0 && v.state === 'rout')) s.skill(u); },
+  // a person with one finger: looks, picks one unit, gives it one simple order, looks again
+  'one finger': (s, mine, foes) => {
+    if (s.time < thumb) return; thumb = s.time + THUMB;
+    const free = mine.filter((u) => !u.foe && u.contact < 0.05 && u.kind !== 'general'), hurt = mine.filter((u) => u.contact > 0.1).sort((a, b) => a.morale - b.morale)[0];
+    const idle = mine.find((u) => u.kind === 'spear' && !u.on && u.near < 30), volley = mine.find((u) => shoots(u.kind) && !u.rest && u.near < 36), lead = mine.find((u) => u.kind === 'general' && !u.rest);
+    if (idle) { for (const u of mine) if (u.kind === 'spear' && !u.on) s.skill(u); return; } // slides along the cards
+    if (lead && s.units.some((v) => v.side === 0 && v.state === 'rout')) { s.skill(lead); return; }
+    const help = free.filter((u) => !shoots(u.kind) && u.kind !== 'spear').sort((a, b) => (hurt ? d(a, hurt) - d(b, hurt) : 0))[0];
+    if (help && hurt) { s.attack(help, near(hurt, foes)); return; }
+    if (volley) { s.skill(volley); return; }
+    const ready = mine.find((u) => (u.kind === 'sword' || u.kind === 'horse') && u.near < 14 && !u.rest); if (ready) s.skill(ready);
+  },
   // holds the hill behind the spears, plugs gaps with the swords, and takes them from behind with the horses
   plan: (s, mine, foes) => {
     shooters(s, mine, foes); wall(s, mine, foes);
@@ -32,13 +47,13 @@ const players: Record<string, Play> = {
     }
   },
 };
-console.log(`${heads(swell(YOURS, size))} against ${heads(swell(THEIRS, size))}`);
+console.log(`${heads(swell(YOURS, size))} against ${heads(swell(FOES, size))}`);
 for (const [name, play] of Object.entries(players)) {
   if (!name.startsWith(only)) continue;
   let won = 0, secs = 0, left = 0, foesLeft = 0, long = 0, spent = 0, steps = 0;
   for (let i = from; i < from + n; i++) {
-    const s = new Sim(swell(YOURS, size), swell(THEIRS, size), i + 1), c = new Captain(s, 1);
-    s.deploy = false;
+    const s = new Sim(swell(YOURS, size), swell(FOES, size), i + 1), c = new Captain(s, 1);
+    s.deploy = false; thumb = 6;
     let t = 0;
     while (s.winner === null && s.time < 480) {
       const a = performance.now(); s.step(1 / 30); spent += performance.now() - a; steps++;

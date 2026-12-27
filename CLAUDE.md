@@ -13,9 +13,10 @@ Phone war game. Vite + TypeScript, no runtime dependencies, all art drawn in cod
 - Japan for now, but keep it loose enough to unlock other campaigns later, with other places and styles.
 - They like Fishmon's fishing screens (painted, seen from the side, like a point-and-click adventure). A candidate for what happens between battles.
 - They worry about screen space: keep buttons few and the field clear.
+- **They play with one finger.** Everything has to work that way; two fingers are only a shortcut. In the first version they lost badly at 500 men, did better at 1,000, and upset their own orders by accident. They asked for a way to deselect, an even fight, and for their play to be recorded so the game can be tuned from it.
 
 ## Status
-v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men. Waiting for the owner to try the controls on their phone. Next is v0.1: about five battles, then a siege, with something happening in between.
+v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men, even or outnumbered. The controls were reworked after the owner's first go; waiting for their next battles. Next is v0.1: about five battles, then a siege, with something happening in between.
 
 ## Files (src/)
 | File | Role |
@@ -28,6 +29,7 @@ v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men. Waiting for 
 | `orders.ts` | Turns a drawn line into a place for each unit, by role. |
 | `touch.ts` | Fingers into tap, draw and move. |
 | `overlay.ts` | Flags, the line under your finger, outlines of where units will stand. |
+| `record.ts` | Notes on how each battle was played, saved to the page's private store on claude.ai. |
 | `hud.ts`, `index.html` | Cards, skills and menus. |
 | `main.ts` | The loop, both cameras, what a finger means in each view, start and end. |
 | `looks/look.ts` | How a man holds himself at any moment (`pose`), shared by all looks. |
@@ -39,7 +41,8 @@ v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men. Waiting for 
 ## Key ideas
 - x is left to right, y away from you, in metres. Side 0 is you, in the south. In WebGL that's `(x, height, -y)`.
 - `Cam.tilt` is 0 behind your army and 1 straight above. Orders is 1, watching is 0.
-- In orders a finger that starts on a flag pulls that unit; anywhere else it draws a line if units are picked, and moves the picture if not. In watch a finger only moves the camera, and until it does, `lead` finds the fighting.
+- Giving an order lets go of the men, so the next touch can't upset it. Undo takes back the last few, for 12 seconds each. Time runs at a third while anybody is picked and slower still while a finger draws.
+- In orders a finger that starts on a flag pulls that unit; anywhere else it draws a line if units are picked, and moves the picture if not. Dragging from the men themselves moves the picture: it used to order them about by accident. A drag under 8 m counts as a tap, and sliding back down to the buttons cancels. In watch a finger only moves the camera, and until it does, `lead` finds the fighting.
 - Enemies outside the picture keep a flag pinned to its edge, so they can still be attacked.
 - From above a man is his hat, so hats carry the clan's colour. The dead fade into the paper. High ground is paler with contour lines.
 - Men are drawn 1.5 times life size so a phone can show them. Far away they use a simpler mesh.
@@ -52,5 +55,6 @@ v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men. Waiting for 
 
 ## Checks
 - `npm run build && npm run test:smoke`: the last line must be `SMOKE OK`. `npm run test:smoke -- upright` runs one shape. `SHOTS=dir` saves screenshots; it's much slower. Look at both views, upright and sideways, for anything visual.
-- `npm run odds` after touching the battle. Doing nothing or charging everybody should always lose; the scripted `plan` should win about two in three at 500 men (12 of 18 when last run) and about half at 1,000 (5 of 12). Three battles tell you almost nothing: run a dozen. Split it to go faster: `node scripts/odds.ts 6 plan 1 0`, `node scripts/odds.ts 6 plan 1 6` side by side.
+- `npm run odds` after touching the battle. Doing nothing or charging everybody should always lose; the scripted `plan` should win about two in three at 500 men (12 of 18 when last run) and about half at 1,000 (5 of 12). `one` is the player closest to the owner: one simple order every five seconds. Outnumbered it won 2 of 8 at 500 and 2 of 3 at 1,000; it won every even fight (add `even` as the last word). Three battles tell you almost nothing: run a dozen. Split it to go faster: `node scripts/odds.ts 6 plan 1 0`, `node scripts/odds.ts 6 plan 1 6` side by side.
+- To see how the owner's battles went: `db_list` or `db_query` on the artifact "Hold the hill: test battle" (slug `a287a3df-82d2-4ced-9baf-ad357608ae94`), collection `battles`. Each log line starts with seconds since the field came up, then seconds of battle. Lines with `=` show every unit every 5 seconds as `name:men, order's first letter (! is running), enemy's number, * fighting, @where, ~nerve`. Bump `VERSION` in `record.ts` when the rules or controls change.
 - The container has no graphics card, so it can't tell you how fast this runs on a phone: ask the owner for the number in the pause box.

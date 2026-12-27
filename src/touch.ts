@@ -9,7 +9,7 @@ export type Touch = {
   /** From one place on the screen to another, and how much two fingers spread. */
   move(x0: number, y0: number, x1: number, y1: number, zoom: number): void;
 };
-const SLOP = 9;
+const SLOP = 11;
 
 export function listen(el: HTMLElement, on: Touch): void {
   const at = new Map<number, { x: number; y: number }>();

@@ -12,6 +12,8 @@ const check = (ok, what, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
     const ctx = await browser.newContext({ ...phone, viewport, deviceScaleFactor: 1 }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), W = viewport.width, H = viewport.height;
     page.setDefaultTimeout(40000);
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
+    // stands in for the store on claude.ai
+    await page.addInitScript(() => { window.__saved = {}; window.claude = { use: async () => ({ doc: (p) => ({ set: async (d) => { window.__saved[p] = d; } }) }) }; });
     await page.goto('file://' + path.resolve(__dirname, '../dist/index.html') + query);
     await page.waitForFunction(() => window.__game?.frames > 1);
     const say = (ok, what, extra) => check(ok, `${name}: ${what}`, extra), get = (f, a) => page.evaluate(f, a);
@@ -27,7 +29,7 @@ const check = (ok, what, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
     const fits = () => get(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('button, .card, #hint')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').every((e) => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1); }));
     say(await fits(), 'the menu fits'); await shot('menu');
     if (!shots) await get(() => window.__game.light()); // without a graphics card every picture takes most of a second
-    if (name === 'thousand') await page.tap('#size [data-k="2"]');
+    if (name === 'thousand') { await page.tap('#size [data-k="2"]'); await page.tap('#fair [data-fair="0"]'); }
     await page.tap('#play'); await still();
     const men = await get(() => window.__game.sim.count(0)); say(men === (name === 'thousand' ? 1000 : 500), 'the army turns up', `(${men} men)`);
     const png = await page.screenshot(), kinds = await get(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let k = 0; k < d.length; k += 404) s.add((d[k] >> 4) * 256 + (d[k + 1] >> 4) * 16 + (d[k + 2] >> 4)); return s.size; }, png.toString('base64'));
@@ -38,17 +40,24 @@ const check = (ok, what, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
     const y = (await get(() => window.__game.look.project(0, -24, 0)))[1], was = await unit(1);
     await drag([W * 0.2, y], [W * 0.8, y], 0, false); await frames(); say(await get(() => window.__game.plan?.kind === 'line' && window.__game.plan.spots.length === 3), 'a line shows where they will stand'); await shot('line');
     await touch('touchEnd'); await frames(1); const now = await unit(1); say(now.ty > was.ty + 2 && now.order === 'move' && now.ty <= -20, 'they form up on the line', `(${was.ty.toFixed(0)} to ${now.ty.toFixed(0)})`);
-    await page.tap('#acts .drop'); say((await picked()) === 0, 'they can be let go');
+    say((await picked()) === 0, 'an order lets go of the men');
+    await page.tap('#acts .undo'); await frames(1); const undone = await unit(1); say(Math.abs(undone.ty - was.ty) < 0.5 && Math.abs(undone.tx - was.tx) < 0.5, 'Undo sends them back');
+    await page.touchscreen.tap(...(await card(1))); say((await picked()) === 1, 'a card picks'); await page.tap('#acts .drop'); say((await picked()) === 0, 'Deselect lets go');
     // ---- the fight
+    const cam = () => get(() => ({ ...window.__game.cam })), orders = () => get(() => window.__game.sim.units.filter((u) => u.side === 0).map((u) => u.order).join());
     await page.tap('#acts .go'); await frames(); say(await get(() => window.__game.mode === 'fight' && !window.__game.sim.deploy), 'the battle begins');
+    const inMen = await get(() => { const g = window.__game, u = g.sim.units[0], f = g.flag(u); for (const m of u.men) { const q = g.look.project(m.x, m.y, 0); if (Math.hypot(q[0] - f[0], q[1] - f[1]) > 27 && g.sim.units.every((v) => { const h = g.flag(v); return !h || Math.hypot(q[0] - h[0], q[1] - h[1]) > 26; })) return [q[0], q[1]]; } return null; });
+    if (inMen) { const o = await orders(), a = await cam(); await drag(inMen, [inMen[0] - 30, inMen[1] + 30]); const b = await cam(); say((await orders()) === o && Math.abs(b.x - a.x) > 1, 'dragging from your men moves the map, not the men'); await get((c) => Object.assign(window.__game.cam, c), a); await frames(); }
     let f = await flag(6); await touch('touchStart', f); await touch('touchMove', [f[0] + 12, f[1] - 14]); await touch('touchMove', [f[0] + 24, f[1] - 40]); await frames(12); say(await get(() => window.__game.rate < 0.5), 'time slows while you draw'); await touch('touchEnd'); await frames(1);
     say((await unit(6)).order === 'move', 'pulling a flag sends that unit there');
-    f = await flag(5); const foe = await get(() => { const g = window.__game, u = g.sim.units.find((q) => q.side === 1 && g.flag(q)); return [u.id, ...g.flag(u)]; });
+    f = await flag(7); const before = await unit(7), foot = await page.locator('#cards').boundingBox(); await drag(f, [f[0] - 20, foot.y + 20]); say((await unit(7)).order === before.order, 'sliding back down cancels');
+    f = await flag(5); const enemy = () => get(() => { const g = window.__game, u = g.sim.units.find((q) => q.side === 1 && g.flag(q)); return [u.id, ...g.flag(u)]; }); let foe = await enemy();
     await drag(f, [foe[1], foe[2]], 0, false); await shot('attack'); await touch('touchEnd'); await frames(1); const five = await unit(5); say(five.foe !== null && five.foe >= 9, 'pulling it onto an enemy attacks them', `(${five.foe})`);
-    const hits = await card(0); await page.touchscreen.tap(...hits); await page.tap('#acts .act'); say((await unit(0)).on === 1, 'a skill button works'); await page.tap('#acts .stop');
-    const [ox, oy] = await get(() => window.__game.look.project(-12, -10, 0)); await page.touchscreen.tap(ox, oy); await frames(1); say((await picked()) === 0, 'a tap on the ground lets go');
+    await page.touchscreen.tap(...(await flag(8))); await frames(9); say((await picked()) === 1 && (await get(() => window.__game.rate < 0.6)), 'a tap picks one unit, and time slows while you think'); foe = await enemy(); await page.touchscreen.tap(foe[1], foe[2]); await frames(1); say((await unit(8)).foe >= 9 && (await picked()) === 0, 'then a tap on an enemy attacks'); await page.tap('#acts .undo'); await frames(1); say((await unit(8)).foe === null, 'and Undo calls it off');
+    await page.touchscreen.tap(...(await card(0))); await page.tap('#acts .act'); say((await unit(0)).on === 1 && (await picked()) === 0, 'a skill button works');
+    await page.touchscreen.tap(...(await card(0))); const [ox, oy] = await get(() => window.__game.look.project(-12, -10, 0)); await page.touchscreen.tap(ox, oy); await frames(1); say((await picked()) === 0, 'a tap on the ground lets go');
     // ---- camera
-    const cam = () => get(() => ({ ...window.__game.cam })), a = await cam(); await drag([ox, oy], [ox + 40, oy + 40]); const b = await cam(); say(b.x < a.x - 2 && b.y > a.y + 2, 'one finger on open ground moves the picture');
+    const a = await cam(); await drag([ox, oy], [ox + 40, oy + 40]); const b = await cam(); say(b.x < a.x - 2 && b.y > a.y + 2, 'one finger on open ground moves the picture');
     await touch('touchStart', [W / 2 - 30, oy], [W / 2 + 30, oy]); await touch('touchMove', [W / 2 - 70, oy], [W / 2 + 70, oy]); await touch('touchEnd'); await frames(1); const c = await cam(); say(c.span < b.span * 0.7, 'two fingers zoom', `(${b.span.toFixed(0)} to ${c.span.toFixed(0)} m)`);
     // ---- the two views
     await get(() => window.__game.skip(24)); await page.tap('#acts .eye'); await page.waitForFunction(() => window.__game.cam.tilt < 0.1); say(await page.locator('#cards').isHidden(), 'watching clears the buttons away'); if (shots) await page.waitForTimeout(3000); await shot('watch');
@@ -56,6 +65,7 @@ const check = (ok, what, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} $
     await page.tap('#pause'); await frames(4); const t = await get(() => window.__game.sim.time); await frames(3); say((await get(() => window.__game.sim.time)) === t && (await fits()), 'pause stops the clock'); await page.tap('#resume');
     // ---- the end
     await get(() => { for (let i = 0; i < 60 && window.__game.sim.winner === null; i++) window.__game.skip(5); }); await page.waitForFunction(() => window.__game.mode === 'over'); await get(() => window.__game.skip(3.2)); await page.locator('#end').waitFor(); say(await fits(), 'it ends, and says how it went', `(${(await page.textContent('#end h2')).trim()})`); await shot('end');
+    const saved = await get(() => Object.entries(window.__saved)); say(saved.length === 1 && /^battles\/[\w-]+$/.test(saved[0][0]) && ['won', 'lost'].includes(saved[0][1].result) && /line from .*spear/.test(saved[0][1].log) && /undo/.test(saved[0][1].log) && / = \d+\/\d+ /.test(saved[0][1].log), 'the battle is saved for Claude', `(${saved[0]?.[1].log.length} letters)`); if (shots) require('fs').writeFileSync(`${shots}/${name}.log`, saved[0][1].log);
     await page.tap('#again'); await frames(); say((await get(() => window.__game.mode)) === 'deploy', 'and you can fight again');
     await ctx.close();
   };

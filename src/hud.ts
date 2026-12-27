@@ -8,7 +8,7 @@ import { clamp } from './util.ts';
 
 export const $ = <T extends HTMLElement>(q: string) => document.querySelector(q) as T;
 const make = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-export type HudOn = { pick(u: Unit, on: boolean): void; all(): void; none(): void; look(u: Unit): void; skill(k: Kind): void; stop(): void; begin(): void; watch(): void };
+export type HudOn = { pick(u: Unit, on: boolean): void; all(): void; none(): void; look(u: Unit): void; skill(k: Kind): void; stop(): void; begin(): void; watch(): void; undo(): void };
 
 export class Hud {
   id: LookId = 'print';
@@ -41,7 +41,7 @@ export class Hud {
     $('#cards').replaceChildren(...this.cards.map((c) => c.box)); this.shown = '';
   }
   /** Called a few times a second, and at once when you pick somebody. */
-  update(sim: Sim, deploy: boolean): void {
+  update(sim: Sim, deploy: boolean, undo = false): void {
     for (const { u, box, n, bar } of this.cards) {
       const lost = u.state !== 'ok', max = STATS[u.kind].ammo, dry = !!max && !u.men.some((m) => m.ammo > 0);
       n.textContent = String(u.state === 'gone' ? 0 : u.men.length); bar.style.width = `${clamp((u.men.length / u.total) * 100, 0, 100)}%`;
@@ -50,16 +50,18 @@ export class Hud {
     }
     const a = sim.count(0), b = sim.count(1);
     $('#you').textContent = a.toLocaleString('en'); $('#them').textContent = b.toLocaleString('en'); $('#odds i').style.width = `${(a / (a + b || 1)) * 100}%`;
-    this.buttons(deploy); this.ready();
+    this.buttons(deploy, undo); this.ready();
   }
-  private buttons(deploy: boolean): void {
-    const kinds = [...new Set([...this.picked].map((u) => u.kind))], key = `${deploy}${kinds.join()}${this.picked.size > 0}${this.id}`; if (key === this.shown) return;
+  private buttons(deploy: boolean, undo: boolean): void {
+    const kinds = [...new Set([...this.picked].map((u) => u.kind))], key = `${deploy}${undo}${kinds.join()}${this.picked.size > 0}${this.id}`; if (key === this.shown) return;
     this.shown = key; this.acts = []; const row = $('#acts'), many = kinds.length > 2, out: HTMLElement[] = [], button = (cls: string, text: string, go: () => void, label = text) => { const b = make('button', cls, text) as HTMLButtonElement; b.setAttribute('aria-label', label); b.addEventListener('click', go); return b; };
-    if (!this.picked.size) { out.push(button('all', 'Pick everyone', () => this.on.all())); out.push(deploy ? button('go', 'Begin', () => this.on.begin()) : button('eye', 'Watch', () => this.on.watch(), 'Watch from the field')); }
+    const drop = () => button('drop', many ? '\u2715' : 'Deselect', () => this.on.none(), 'Deselect');
+    // nobody picked: no button here can upset an order
+    if (!this.picked.size) { if (undo) out.push(button('undo', 'Undo', () => this.on.undo(), 'Take back the last order')); if (deploy) out.push(button('all', 'Pick everyone', () => this.on.all())); out.push(deploy ? button('go', 'Begin', () => this.on.begin()) : button('eye', 'Watch', () => this.on.watch(), 'Watch from the field')); }
     else {
       if (!deploy) for (const k of kinds) { const b = button(many ? 'act small' : 'act', '', () => this.on.skill(k), this.camp.skill[k]), pic = document.createElement('canvas'), fill = make('i'); this.icon(pic, k, FACE[this.id].paper); b.append(fill, pic); if (!many) b.append(make('span', '', this.camp.skill[k])); out.push(b); this.acts.push({ k, b, fill }); }
-      if (deploy) out.push(button('go', 'Begin', () => this.on.begin()), button('drop', '\u2715', () => this.on.none(), 'Let go of these units'));
-      else out.push(button('stop', 'Halt', () => this.on.stop(), 'Halt here'), button('eye', 'Watch', () => this.on.watch(), 'Watch from the field'));
+      if (deploy) out.push(button('go', 'Begin', () => this.on.begin()), drop());
+      else out.push(button('stop', 'Halt', () => this.on.stop(), 'Halt here'), drop());
     }
     row.replaceChildren(...out);
   }

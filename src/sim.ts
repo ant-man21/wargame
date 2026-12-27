@@ -38,6 +38,8 @@ export type Unit = {
   /** Metres to the nearest enemy still fighting. */
   near: number;
 };
+/** What a unit had been told, so an order can be taken back. */
+export type Told = Pick<Unit, 'order' | 'foe' | 'path' | 'then' | 'turned' | 'tx' | 'ty' | 'f' | 'cols' | 'on'>;
 export type Shot = { x0: number; y0: number; h0: number; x1: number; y1: number; h1: number; t: number; T: number; side: Side; u: Unit; fire: boolean };
 export type Fallen = { x: number; y: number; f: number; kind: Kind; side: Side; id: number; t: number };
 export type Event = { t: 'gun' | 'bow' | 'clash' | 'die' | 'rout' | 'charge' | 'skill' | 'splash' | 'land' | 'rally'; x: number; y: number; f: number; side: Side; kind?: Kind };
@@ -117,6 +119,15 @@ export class Sim {
     if (u.kind === 'spear' && u.on) u.on = 0; // you can't chase behind a spear wall
   }
   hold(u: Unit): void { Object.assign(u, { order: 'hold', foe: null, path: [], then: null, x: u.cx, y: u.cy, tx: u.cx, ty: u.cy }); }
+  told(u: Unit): Told { return { order: u.order, foe: u.foe, path: [...u.path], then: u.then, turned: u.turned, tx: u.tx, ty: u.ty, f: u.f, cols: u.cols, on: u.on }; }
+  /** Back to what they were doing before. Men who stood somewhere walk back there. */
+  untell(u: Unit, was: Told): void {
+    if (u.state !== 'ok') return;
+    if (was.order === 'attack' && was.foe?.state === 'ok') { u.cols = was.cols; this.attack(u, was.foe); }
+    else Object.assign(u, { order: 'move', foe: null, path: [...was.path], then: was.then, turned: was.turned, tx: was.tx, ty: was.ty, x: u.cx, y: u.cy, f: was.f, cols: was.cols });
+    if (u.kind === 'spear') u.on = was.on;
+    this.dress(u);
+  }
   /** The one thing each kind of unit can do. Returns false if it isn't ready. */
   skill(u: Unit): boolean {
     const s = STATS[u.kind].skill;

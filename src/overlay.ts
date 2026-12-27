@@ -35,6 +35,8 @@ export class Overlay {
     for (const [u, [fx, fy]] of this.at) if (u.side === side) { const d = Math.hypot((x - fx) * 1.05, y - fy); if (d < bd) { bd = d; best = u; } }
     return best;
   }
+  /** How far the finger is from that flag. */
+  off(u: Unit, x: number, y: number): number { const at = this.at.get(u); return at ? Math.hypot((x - at[0]) * 1.05, y - at[1]) : 1e9; }
   where(u: Unit): XY | null { return this.at.get(u) ?? null; }
   /** Or the unit whose men are. */
   men(q: Pt, units: Unit[]): Unit | null {
@@ -46,6 +48,11 @@ export class Overlay {
   draw(s: Seen): void {
     const c = this.c, f = FACE[this.id]; c.setTransform(this.d, 0, 0, this.d, 0, 0); c.clearRect(0, 0, this.w, this.h); c.lineJoin = c.lineCap = 'round';
     if (s.deploy) this.border(f.ink, f.pick);
+    // everybody's orders stay on the map, faintly, so you know what you told them
+    if (!s.watch) for (const u of s.sim.units) if (u.side === 0 && u.state === 'ok' && u.men.length && !s.picked.has(u)) {
+      if (u.order === 'move') this.brush([{ x: u.cx, y: u.cy }, { x: u.tx, y: u.ty }, ...u.path], f.pick, 3.5, true, 0.6);
+      if (u.order === 'attack' && u.foe && u.contact < 0.1) this.brush([{ x: u.cx, y: u.cy }, { x: u.foe.cx, y: u.foe.cy }], f.them, 3.5, true, 0.6);
+    }
     for (const u of s.picked) if (u.state === 'ok' && u.men.length) {
       this.box({ u, x: u.x, y: u.y, f: u.f, cols: u.cols }, f.pick, 0.2, f.pick, 2);
       if (u.order === 'move' && !s.plan) this.brush([{ x: u.cx, y: u.cy }, { x: u.tx, y: u.ty }, ...u.path], f.pick, 5, u.then ? null : true, 0.75);
