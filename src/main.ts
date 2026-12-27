@@ -106,7 +106,7 @@ function pause(on: boolean): void { if (mode !== 'fight' && mode !== 'deploy') r
 function tell(): void {
   let s = ''; const has = hud.picked.size > 0;
   if (mode === 'deploy') s = !did.line ? (has ? 'Draw a line on the field: they form up on it' : 'Slide along the cards to pick your men') : 'Ready? The enemy waits for you';
-  else if (mode === 'fight') s = plan ? 'Slide back down here to cancel' : !did.attack ? (has ? 'Now tap an enemy to attack, or draw a line' : 'Tap one of your units') : !did.watch && !has ? 'Tap Watch to see it from the field' : '';
+  else if (mode === 'fight') s = plan ? 'Slide back down here to cancel' : !did.attack ? (has ? 'Now tap an enemy, or where to go' : 'Tap one of your units') : !did.watch && !has ? 'Tap Watch to see it from the field' : '';
   hud.hint(s);
 }
 
@@ -135,7 +135,7 @@ const enemy = (x: number, y: number) => (deploying() ? null : over.flag(x, y, 1)
 /** The unit you meant: the nearer flag, then your men, then theirs. Theirs only count once you have somebody to send. */
 function under(x: number, y: number): Unit | null {
   const war = hud.picked.size > 0 && !deploying(), a = over.flag(x, y, 0), b = war ? over.flag(x, y, 1) : null, p = look!.pick(x, y);
-  return (a && b ? (over.off(b, x, y) < over.off(a, x, y) ? b : a) : a ?? b) ?? over.men(p, mine()) ?? (war ? over.men(p, foes()) : null);
+  return (a && b ? (over.off(b, x, y) < over.off(a, x, y) ? b : a) : a ?? b) ?? over.men(p, mine()) ?? (war ? over.men(p, foes(), 5) : null);
 }
 let tapped = -9, moved = -9;
 function tap(x: number, y: number): void {
@@ -145,12 +145,12 @@ function tap(x: number, y: number): void {
   const u = under(x, y);
   if (u?.side) { did.attack = true; order([...hud.picked], `tap ${at} attack ${called(u)} with`, () => { for (const v of hud.picked) sim.attack(v, u); }); }
   else if (u) { const had = hud.picked.has(u); if (had) hud.picked.delete(u); else { hud.picked.clear(); hud.picked.add(u); } note(`tap ${at} ${had ? 'drop' : 'pick'} ${called(u)}`); changed(); }
+  else if (hud.picked.size) { const us = [...hud.picked], to_ = inField(look.pick(x, y)); order(us, `tap ${at} go`, () => { for (const { u: v, path } of routes(us, [to_])) sim.follow(v, path, null); }); }
   else {
     // twice on open ground: closer, or back to the whole field
     const twice = clock - tapped < 0.35, p = look.pick(x, y); tapped = twice ? -9 : clock;
     if (twice) { const all = plain(); goal = cam.span > 70 ? { x: clamp(p.x, -52, 52), y: clamp(p.y, -92, 92), span: 50 } : { x: all.x, y: all.y, span: all.span }; note('double tap zoom'); }
     else note(`tap ${at} on nothing`);
-    none('let go of');
   }
 }
 function follow(x: number, y: number): void {
@@ -215,13 +215,26 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 show(wish && LOOKS[wish] ? wish : id); set(); to('menu');
 
 // ---- the clock
-let last = performance.now(), count = 0, every = 1, fps = 60, slowFor = 0;
+/** Keeps the picture smooth. A phone that can't keep up gets a softer one instead of a slower one. But phones saving power
+ *  stop at 30 whatever we draw, so first we find out whether a plain picture is any faster. If not, it stays sharp. */
+const speed = { n: 0, t: 0, best: 0, was: 0, probe: false, known: false };
+function steady(real: number): void {
+  const g = looks.gl; if (!g || look !== g || count < 60 || every > 1 || real > 0.5) return;
+  speed.n++; if ((speed.t += real) < 2) return;
+  const now = speed.n / speed.t; speed.n = speed.t = 0; speed.best = Math.max(speed.best, now);
+  if (speed.probe) { speed.probe = false; speed.known = true; g.sharp = 3; g.plain = false; note(`picture ${speed.was.toFixed(0)} a second, plain ${now.toFixed(0)}`); }
+  else if (now >= FAST) return;
+  else if (!speed.known) { speed.probe = true; speed.was = now; g.sharp = 1.25; g.plain = true; }
+  else if (now < speed.best * 0.8) { if (g.sharp > 1.5) g.sharp -= 0.5; else if (!g.plain) g.plain = true; else return; note(`picture softer ${g.sharp}${g.plain ? ' plain' : ''} at ${now.toFixed(0)} a second`); }
+  else return;
+  resize();
+}
+let last = performance.now(), count = 0, every = 1, fps = 60;
 function frame(now: number): void {
   const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; requestAnimationFrame(frame);
   if (document.hidden) return;
   if (real < 0.5) fps += (1 / Math.max(real, 0.004) - fps) * 0.03;
-  // a phone that can't keep up gets a softer picture instead of a slower one
-  if (looks.gl && look === looks.gl && look && count > 90 && fps < FAST && !looks.gl.plain) { if ((slowFor += dt) > 2.5) { if (looks.gl.sharp > 1.5) looks.gl.sharp -= 0.5; else looks.gl.plain = true; slowFor = 0; resize(); } } else slowFor = 0;
+  steady(real);
   clock += dt; if (!paused) time += dt;
   rate += ((paused ? 0 : mode !== 'fight' ? 1 : plan ? SLOW : hud.picked.size ? THINK : 1) - rate) * Math.min(1, dt * 14);
   for (owed = Math.min(owed + dt * (paused ? 0 : rate), STEP * 4); owed >= STEP; owed -= STEP) { sim.step(STEP); if (mode === 'fight') captain.update(STEP); fx.update(sim, STEP); sim.events.length = 0; }

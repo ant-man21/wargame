@@ -39,8 +39,8 @@ export class Overlay {
   off(u: Unit, x: number, y: number): number { const at = this.at.get(u); return at ? Math.hypot((x - at[0]) * 1.05, y - at[1]) : 1e9; }
   where(u: Unit): XY | null { return this.at.get(u) ?? null; }
   /** Or the unit whose men are. */
-  men(q: Pt, units: Unit[]): Unit | null {
-    let best: Unit | null = null, bd = 2.6;
+  men(q: Pt, units: Unit[], reach = 2.6): Unit | null {
+    let best: Unit | null = null, bd = reach;
     for (const u of units) if (Math.hypot(u.cx - q.x, u.cy - q.y) < u.r + 4) for (const m of u.men) { const d = Math.hypot(m.x - q.x, m.y - q.y); if (d < bd) { bd = d; best = u; } }
     return best;
   }

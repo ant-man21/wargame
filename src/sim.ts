@@ -55,6 +55,8 @@ export const LINE = -20;
 const BLOW = 0.2;
 /** Bigger makes every fight last longer: time between blows, and between shots. */
 const PACE = 2.3, LOADING = 1.45;
+/** Men who ran and came to their senses walk back at least this close, where you can see them. */
+const BACK = { x: 42, y: 68 };
 const CELL = 3, GW = 64, GH = 88, GX = -96, GY = -132;
 const cell = (x: number, y: number) => clamp(Math.floor((y - GY) / CELL), 0, GH - 1) * GW + clamp(Math.floor((x - GX) / CELL), 0, GW - 1);
 
@@ -143,7 +145,7 @@ export class Sim {
     if (u.kind === 'giant') for (const v of this.units) if (v.side !== u.side && v.state === 'ok' && Math.hypot(v.cx - u.cx, v.cy - u.cy) < 26) v.morale -= 10;
     return true;
   }
-  private rally(u: Unit): void { u.state = 'ok'; u.since = 0; u.rallied = true; u.morale = Math.max(u.morale, 30); this.hold(u); u.f = u.side ? -Math.PI / 2 : Math.PI / 2; this.dress(u); this.say('rally', u.cx, u.cy, u); }
+  private rally(u: Unit): void { u.state = 'ok'; u.since = 0; u.rallied = true; u.morale = Math.max(u.morale, 30); this.go({ u, x: clamp(u.cx, -BACK.x, BACK.x), y: u.side ? Math.min(u.cy, BACK.y) : Math.max(u.cy, -BACK.y), f: u.side ? -Math.PI / 2 : Math.PI / 2, cols: files(u.kind, u.men.length) }); this.say('rally', u.cx, u.cy, u); }
   private say(t: Event['t'], x: number, y: number, u: Unit, f = 0): void { this.events.push({ t, x, y, f, side: u.side, kind: u.kind }); }
 
   /** Gives every man the slot nearest to where he already stands, so they don't run through each other. */

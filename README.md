@@ -8,7 +8,7 @@ A war game for your phone. You command 500 to 1,000 soldiers with your fingers, 
 
 ## How to play
 - **Orders** is the view from above. It all works with one finger. Tap a unit, or slide along the cards for several, then **draw a line**: they form up on it. Spears, samurai and guns take the front, horses the ends, archers and the general stand behind.
-- **Tap a unit, then an enemy** to attack. Or **pull its flag** along the way it should go, and end on an enemy to attack.
+- **Tap a unit, then tap** the ground to send it there, or an enemy to attack. Or **pull its flag** along the way it should go, and end on an enemy to attack.
 - An order lets go of the men. **Undo** takes it back, **Deselect** lets go without an order, and sliding back down to the buttons cancels a line.
 - Each kind of unit has one skill, on the button above the cards.
 - Time slows while somebody is picked, and more while you draw. You can give orders while paused.
