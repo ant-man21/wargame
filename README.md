@@ -2,21 +2,23 @@
 
 A war game for your phone. You command 500 to 1,000 soldiers with your fingers, against more of them. Feudal Japan for now, drawn like a woodblock print.
 
-**A run is five battles and then the castle.** You set out with one of four armies:
+Lord Karasu was your father's best general. In one night he killed your father and took Hoshino Castle. Your father's friends in the valley give you an army, and you fight your way back.
+
+**A run is five battles and then the castle.** You start with one of four armies:
 - **Hammer and anvil:** 300 spears hold them, the rest hits them from behind.
-- **The rush:** samurai, and a lot of them.
-- **Arrows, then swords:** yumi samurai shoot until it's time to draw.
-- **The walking wall:** naginatas in heavy armour, whose wall stays up while they walk.
+- **Sword rush:** many samurai, who attack before the enemy is ready.
+- **Arrows, then swords:** yumi samurai shoot first, then draw their swords.
+- **The moving wall:** naginatas in heavy armour, who keep their line even while they walk.
 
 The castle starts far off and gets closer with every win. The road splits on the way, and you choose where to fight and what for: attack a village, a stockade or a mountain pass, defend a hill, two bridges, a shrine or your own fort, live through an ambush, or hunt down their general. The maps are made up fresh each time. The men you lose stay lost, though the wounded come back in a few days.
 
-**Lord Karasu holds the castle, and he learns.** Win with arrows and his men start carrying shields. Win with cavalry and they pick up spears. He tells you so in a scene of his own, and the only way round it is to fight differently for a while. He has 2,400 men in the valley: whoever you kill is gone, and whoever gets away is waiting for you at the castle. You can rest a day to let your wounded recover or the rain pass, but he uses the day too.
+**Karasu learns how you win.** Win with arrows and his men start carrying shields. Win with cavalry and they pick up spears. A scene at the castle shows you when he does, and the only way around it is to fight differently for a while. He has 2,400 men in the valley: whoever you kill is gone, and whoever gets away is waiting for you at the castle. You can rest a day to let your wounded recover or the rain pass, but he uses the day too.
 
-**Pick them off on the way.** When he has to march to a battle, you can send 50 men to wait in the trees beside the road the evening before. Let the spears go by, hit his archers, and get out before the riders come. Whoever falls there is missing from the battle.
+**Ambush them on the way.** When his army has to march to a battle, you can send 50 men to hide in the trees beside the road the evening before. Let the spears go by, hit his archers, and escape before the cavalry comes. Whoever falls there is missing from the battle.
 
 In **rain** guns are slow, arrows fall short and nothing burns. In **fog** you only see what's near your own men.
 
-Things happen on the road: a burning village, a captured captain, a white fox. You decide what to do, and some of it comes back later. Then you make camp. Three people come to the fire with an offer, such as farmers with spears, traders with guns or a healer, and you can take one. You also decide how your men are split: 300 spears can be one big block, three units, or anything between, up to nine units in all.
+Things happen on the road: a burning village, a captured captain, a white fox. You decide what to do, and some of it comes back later. The night before the castle, Karasu himself sends you a letter. Then you make camp. Three visitors come with an offer, such as farmers with spears, gun traders or a doctor, and you can accept one. You also decide how your men are split: 300 spears can be one big block, three units, or anything between, up to nine units in all.
 
 You can also play **one battle** on any of the maps, at 500 or 1,000 men, even or outnumbered.
 

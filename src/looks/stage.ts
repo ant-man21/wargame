@@ -13,12 +13,14 @@ type Moves = (b: Brush, t: number) => void;
 /** What a set is painted with. */
 class Kit {
   b: Brush; w: number; h: number; actors: Actor[] = []; behind: Moves = () => {}; front: Moves = () => {}; private d: number;
+  /** How far past `w` it's painted: what's behind the card on a phone held sideways. */
+  past: number;
   /** `w`: from the middle to the edge. `h`: from the bottom to the top. */
-  constructor(b: Brush, w: number, h: number, d: number) { this.b = b; this.w = w; this.h = h; this.d = d; }
-  sky(...c: string[]): this { const g = this.b.c, s = g.createLinearGradient(0, -this.h, 0, -this.h * 0.42); c.forEach((q, i) => s.addColorStop(i / (c.length - 1), q)); g.fillStyle = s; g.fillRect(-this.w - 400, -this.h - 9, this.w * 2 + 800, this.h + 900); return this; }
+  constructor(b: Brush, w: number, h: number, d: number, past = 0) { this.b = b; this.w = w; this.h = h; this.d = d; this.past = Math.max(330, past); }
+  sky(...c: string[]): this { const g = this.b.c, s = g.createLinearGradient(0, -this.h, 0, -this.h * 0.42); c.forEach((q, i) => s.addColorStop(i / (c.length - 1), q)); g.fillStyle = s; g.fillRect(-this.w - this.past, -this.h - 9, (this.w + this.past) * 2, this.h + 900); return this; }
   disc(x: number, y: number, r: number, colour: string): this { const g = this.b.c; g.fillStyle = colour; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); return this; }
-  hills(y: number, amp: number, seed: number, from: string, to: string): this { const g = this.b.c, w = this.w + 330; g.save(); g.translate(-w, 0); ridge(this.b, w * 2, y, amp, y + 90, seed, from, to, 1.3); g.restore(); return this; }
-  ground(y: number, from: string, to: string, seed = 1): this { const w = this.w + 330, e: Poly = []; for (let i = 0; i <= 50; i++) e.push([-w + (i / 50) * w * 2, y + Math.sin(i * 0.4 + seed) * 5 + Math.sin(i * 0.9 + seed) * 1.6]); this.b.poly([[-w, 900], ...e, [w, 900]], from, { line: 0, fade: to }); this.b.line(e, 1.6); return this; }
+  hills(y: number, amp: number, seed: number, from: string, to: string): this { const g = this.b.c, w = this.w + this.past; g.save(); g.translate(-w, 0); ridge(this.b, w * 2, y, amp, y + 90, seed, from, to, 1.3); g.restore(); return this; }
+  ground(y: number, from: string, to: string, seed = 1): this { const w = this.w + this.past, e: Poly = []; for (let i = 0; i <= 50; i++) e.push([-w + (i / 50) * w * 2, y + Math.sin(i * 0.4 + seed) * 5 + Math.sin(i * 0.9 + seed) * 1.6]); this.b.poly([[-w, 900], ...e, [w, 900]], from, { line: 0, fade: to }); this.b.line(e, 1.6); return this; }
   grass(y0: number, y1: number, n: number, ink = INK): this { for (let i = 0; i < n; i++) { const v = hash(i, 71), y = y0 + v * (y1 - y0), x = (hash(i, 72) - 0.5) * 2 * (this.w + 60), z = 0.6 + v * 0.8; for (const q of [-3, 0, 3]) this.b.stroke([[x + q * 0.4 * z, y], [x + q * z, y - (q ? 5 : 8) * z]], 1.2 * z, ink); } return this; }
   clouds(x: number, y: number, w: number, n: number, colour: string, seed: number): this { mist(this.b, x, y, w, 8, n, colour, seed); return this; }
   tree(x: number, y: number, h: number, leaf: [string, string, string] = PINE, pine = true, seed = 1): this { return this.at(x, y, (b) => tree(b, h, leaf, pine, seed)); }
@@ -32,7 +34,7 @@ class Kit {
     this.actors.push({ c, x, y, w: wide * 2 * s, h: (tall + 26) * s, ox: wide * s, oy: tall * s, bob, alpha, seed: hash(x, y) * 9 }); return this;
   }
   /** Darkness over everything painted so far, but for a circle of light. */
-  dark(colour: string, a: number, x = 0, y = 0, r = 0): this { const g = this.b.c; g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = a; if (r) { const v = g.createRadialGradient(x, y, r * 0.2, x, y, r); v.addColorStop(0, `${colour}00`); v.addColorStop(1, colour); g.fillStyle = v; } else g.fillStyle = colour; g.fillRect(-this.w - 400, -this.h - 9, this.w * 2 + 800, this.h + 900); g.restore(); return this; }
+  dark(colour: string, a: number, x = 0, y = 0, r = 0): this { const g = this.b.c; g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = a; if (r) { const v = g.createRadialGradient(x, y, r * 0.2, x, y, r); v.addColorStop(0, `${colour}00`); v.addColorStop(1, colour); g.fillStyle = v; } else g.fillStyle = colour; g.fillRect(-this.w - this.past, -this.h - 9, (this.w + this.past) * 2, this.h + 900); g.restore(); return this; }
 }
 
 // ---- things that move
@@ -166,7 +168,7 @@ export class Stage {
   show(id: string, w: number, h: number, dpr: number, cover: Cover): void {
     const key = JSON.stringify([id, w, h, dpr, cover]); if (key === this.key) return; this.key = key; this.w = w; this.h = h; const d = Math.min(dpr, 3), low = h - cover[0], side = w - cover[1], k = clamp(Math.min(side / 390, low / 400), 0.45, 1.6);
     for (const c of [this.back, this.front]) { c.width = w * d; c.height = h * d; } const g = this.back.getContext('2d')!; this.at = [side / 2, low, k]; g.setTransform(d * k, 0, 0, d * k, (d * side) / 2, d * low);
-    const kit = (this.kit = new Kit(new Brush(g), side / 2 / k, low / k, d * k)); (SETS[id] ?? SETS.road)(kit); kit.actors.sort((a, b) => a.y - b.y);
+    const kit = (this.kit = new Kit(new Brush(g), side / 2 / k, low / k, d * k, cover[1] / k + 20)); (SETS[id] ?? SETS.road)(kit); kit.actors.sort((a, b) => a.y - b.y);
     g.setTransform(d, 0, 0, d, 0, 0); for (let y = 0; y < h; y += 2.6) { g.globalAlpha = 0.01 + hash(Math.round(y), 5) * 0.035; g.fillStyle = INK; g.fillRect(0, y, w, 0.8); } g.globalAlpha = 1;
   }
   draw(t: number): void {

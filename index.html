@@ -108,14 +108,14 @@
       body[data-look=print] .offer canvas { border-color: var(--ink); border-radius: 1px; }
       @media (max-height: 480px) {
         #foot > * { margin-left: 0; } #foot { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 6px 10px; align-items: end; } #hint { grid-column: 1 / -1; margin: 0; } #acts { grid-column: 2; grid-row: 2; margin: 0; max-width: 400px; width: 100%; margin-left: auto; } #cards { grid-row: 2; width: 100%; }
-        #menu { place-items: center end; } #next, .card2 { left: auto; width: 316px; } #army { grid-template-columns: repeat(4, 1fr); } #army button { font-size: 15px; line-height: 1.05; } #news { top: auto; bottom: var(--bt); right: auto; max-width: min(360px, 48vw); } #title { right: auto; width: 380px; } #sheet > div { width: min(100%, 560px); } #places { grid-template-columns: repeat(6, 1fr); margin-top: 8px; } #places button { font-size: 15px; line-height: 1.05; min-height: 42px; } #pick > div { padding: 10px 14px; } #pick h2 { font-size: 26px; } #army { margin-top: 8px; } #size, #fair { display: inline-grid; width: calc(50% - 4px); margin: 8px 0 0; } #size { margin-right: 6px; } #pick .pair { margin-top: 8px; } #pick .pair button { min-height: 46px; } #pick > div { width: min(100%, 620px); }
+        #menu { place-items: center end; } #next, .card2 { left: auto; width: 316px; } #tale .card2 { width: min(384px, 57vw); } #army { grid-template-columns: repeat(4, 1fr); } #army button { font-size: 15px; line-height: 1.05; } #news { top: auto; bottom: var(--bt); right: auto; max-width: min(360px, 48vw); } #title { right: auto; width: 380px; } #sheet > div { width: min(100%, 560px); } #places { grid-template-columns: repeat(6, 1fr); margin-top: 8px; } #places button { font-size: 15px; line-height: 1.05; min-height: 42px; } #pick > div { padding: 10px 14px; } #pick h2 { font-size: 26px; } #army { margin-top: 8px; } #size, #fair { display: inline-grid; width: calc(50% - 4px); margin: 8px 0 0; } #size { margin-right: 6px; } #pick .pair { margin-top: 8px; } #pick .pair button { min-height: 46px; } #pick > div { width: min(100%, 620px); }
         #body:has(.offer) { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .offer { grid-template-columns: 1fr; align-content: start; } #sheet > div:has(.offer:nth-child(4)) { width: min(100%, 720px); } #body:has(.offer:nth-child(4)) { margin-top: 8px; grid-auto-flow: row; grid-template-columns: 1fr 1fr; } #body:has(.offer:nth-child(4)) .offer { grid-template-columns: 66px 1fr; margin-top: 0; align-content: center; padding: 6px 9px; } #body:has(.offer:nth-child(4)) canvas { width: 66px; height: 66px; } #body:has(.offer:nth-child(4)) small { font-size: 15px; line-height: 1.15; } #body:has(.kind) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } #body .tip { align-self: center; } #shout { top: 34%; }
         #end > div { width: min(100%, 600px); padding: 12px 18px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } #end :is(h2, .why, #told, #kept) { grid-column: 1 / -1; } #end .why { margin-top: 4px; } #told { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; margin-top: 8px; } #told p { margin: 6px 0 0; padding-top: 6px; } #end :is(.big, .plain) { margin-top: 10px; min-height: 48px; } #again:has(+ [hidden]) { grid-column: 1 / -1; }
       }
       @media (max-height: 480px) and (max-width: 740px) { #foot { grid-template-columns: minmax(0, 1fr) auto; } #acts button { padding: 0 10px; } }
       @media (max-height: 620px) and (max-width: 480px) { #pick h2 { font-size: 26px; } #places { grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; } :is(#places, #army) button { min-height: 42px; font-size: 15px; line-height: 1.05; padding: 0 2px; } #army { gap: 4px; margin-top: 8px; } #fair { margin-top: 6px; } .pair { margin-top: 8px; } .pair button { min-height: 46px; } #pick .two { margin-top: 8px; } #pick .two button { min-height: 42px; } .sheet h1 { font-size: 28px; } .sheet > div { padding: 12px 14px; } .how { gap: 6px; margin-top: 10px; } .two { margin-top: 10px; } .big { margin-top: 11px; } body { font-size: 16px; } }
       @media (prefers-reduced-motion: reduce) { .painted { animation: none; } .card.shaky { animation: none; background: var(--them); } }
-      @media (max-width: 350px), (max-height: 480px) { :is(#next, .card2) small { grid-column: 1 / -1; } #march, #go2 { grid-row: 2; } #march, #go2 { min-height: 46px; } #next p, #way .card2 p { margin-top: 4px; } #knows, #foes, #cut, #win { order: 1; } #raid { margin-top: 6px; } }
+      @media (max-width: 350px), (max-height: 480px) { :is(#next, .card2) small { grid-column: 1 / -1; } #march, #go2 { grid-row: 2; } #march, #go2 { min-height: 46px; } #next p, #way .card2 p { margin-top: 4px; } #knows, #foes, #cut, #win { order: 1; } #raid { margin-top: 6px; } #says { gap: 5px; margin-top: 7px; } #says .say:not(.go) { padding: 4px 12px 5px; min-height: 0; } #tale .card2 p { margin-top: 4px; } }
     </style>
   </head>
   <body data-look="print" data-mode="menu" data-view="watch">
@@ -134,16 +134,16 @@
       <div class="left">
         <div class="top"><h1></h1><p id="story"></p></div>
         <div id="looks" class="two" role="group" aria-label="Look"></div>
-        <button id="go" class="big" hidden></button><button id="new" class="big">Set out</button><button id="one" class="plain">One battle</button>
+        <button id="go" class="big" hidden></button><button id="new" class="big">Start</button><button id="one" class="plain">One battle</button>
       </div>
       <details class="last"><summary>How to give orders</summary>
       <ul class="how">
-        <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M8 30Q28 20 50 28" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M8 30Q28 20 50 28" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M7 12h12v9H7zM23 8h12v9H23zM39 10h12v9H39z" fill="#2f5d8c" stroke="#2b2433" /></svg><span>Pick units, then <b>draw a line</b>. They form up on it.</span></li>
-        <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M12 34Q14 14 38 14" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M12 34Q14 14 38 14" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M6 24h12v13H6z" fill="#2f5d8c" stroke="#2b2433" /><path d="M39 6h12v14H39z" fill="#cf4630" stroke="#2b2433" /></svg><span><b>Tap a unit, then tap</b> where to go, or an enemy to attack.</span></li>
-        <li><svg viewBox="0 0 58 42" aria-hidden="true"><circle cx="19" cy="25" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><circle cx="39" cy="17" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><path d="M10 31l-5 4M48 11l5-4" stroke="#2b2433" stroke-width="2.4" stroke-linecap="round" /></svg><span>With nobody picked, <b>one finger</b> moves the map. Double-tap to zoom.</span></li>
+        <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M8 30Q28 20 50 28" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M8 30Q28 20 50 28" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M7 12h12v9H7zM23 8h12v9H23zM39 10h12v9H39z" fill="#2f5d8c" stroke="#2b2433" /></svg><span>Pick units, then <b>draw a line</b> where they should stand.</span></li>
+        <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M12 34Q14 14 38 14" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M12 34Q14 14 38 14" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M6 24h12v13H6z" fill="#2f5d8c" stroke="#2b2433" /><path d="M39 6h12v14H39z" fill="#cf4630" stroke="#2b2433" /></svg><span><b>Tap a unit</b>, then tap an enemy to attack or a place to go.</span></li>
+        <li><svg viewBox="0 0 58 42" aria-hidden="true"><circle cx="19" cy="25" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><circle cx="39" cy="17" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><path d="M10 31l-5 4M48 11l5-4" stroke="#2b2433" stroke-width="2.4" stroke-linecap="round" /></svg><span>When no unit is picked, <b>one finger</b> moves the map. Double-tap to zoom.</span></li>
       </ul>
       </details>
-      <p id="noted" hidden>Your taps in battle are saved so Claude can see how it played.</p>
+      <p id="noted" hidden>Your orders in battle are saved so Claude can improve the game.</p>
     </div></section>
     <section id="pick" class="sheet" hidden><div>
       <h2>One battle</h2>
@@ -151,7 +151,7 @@
       <div id="army" role="group" aria-label="Your army"></div>
       <div id="size" class="two" role="group" aria-label="How big"><button data-k="1" aria-pressed="true">500 men</button><button data-k="2" aria-pressed="false">1,000 men</button></div>
       <div id="fair" class="two" role="group" aria-label="The odds"><button data-fair="1" aria-pressed="true">Even fight</button><button data-fair="0" aria-pressed="false">Outnumbered</button></div>
-      <div class="pair"><button id="back">Back</button><button id="play" class="go">To the field</button></div>
+      <div class="pair"><button id="back">Back</button><button id="play" class="go">Fight</button></div>
     </div></section>
     <section id="camp" hidden>
       <button id="leave">Menu</button><div id="road" role="img"></div><p id="news"></p>
@@ -160,7 +160,7 @@
     </section>
     <section id="way" hidden>
       <div id="stops"></div><button id="back2">Camp</button>
-      <div class="card2"><small></small><h2></h2><button id="go2" class="big">March</button><p></p><p id="knows"></p><div id="foes" class="roll" role="img"></div><p id="cut" hidden></p><div id="win" class="roll"></div><button id="raid" hidden>Pick them off tonight<small>50 men</small></button></div>
+      <div class="card2"><small></small><h2></h2><button id="go2" class="big">March</button><p></p><p id="knows"></p><div id="foes" class="roll" role="img"></div><p id="cut" hidden></p><div id="win" class="roll"></div><button id="raid" hidden>Ambush them tonight<small>Send 50 men</small></button></div>
     </section>
     <section id="tale" hidden>
       <button id="back3">Menu</button>
@@ -169,7 +169,7 @@
     <section id="sheet" hidden><div><h2></h2><p></p><div id="body"></div></div></section>
     <div id="title" hidden><small></small><h2></h2><p></p></div>
     <p id="shout" role="status" hidden></p>
-    <section id="paused" hidden><p><b>Paused.</b> You can still give orders.</p><button id="resume" class="go">Go on</button><button id="quit">Leave</button><p id="pace"></p><claude-share></claude-share></section>
+    <section id="paused" hidden><p><b>Paused.</b> You can still give orders.</p><button id="resume" class="go">Continue</button><button id="quit">Leave</button><p id="pace"></p><claude-share></claude-share></section>
     <section id="end" class="sheet" hidden><div><h2></h2><p class="why"></p><div id="told"></div><p id="kept" hidden></p><button id="again" class="big"></button><button id="change" class="plain"></button></div></section>
     <script type="module" src="/src/main.ts"></script>
   </body>

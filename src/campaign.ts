@@ -15,7 +15,7 @@ export type Campaign = {
   skill: Record<Kind, string>;
   words: { title: string; story: string; end: string; lost: string; /** The first scene and the two last ones: a title and a few lines. */ start: [string, string]; won: string; gone: string };
   /** Who's at the castle, and what he does about each of your tricks: a scene when he finds out, and one line on the road for as long as he remembers. */
-  rival: { name: string; learns: Record<Trick, { title: string; text: string; card: string }> };
+  rival: { /** Short, for cards and numbers. */ name: string; learns: Record<Trick, { title: string; text: string; /** 'He is ready for your …' */ your: string; /** 'He brings …' */ brings: string[] }> };
   /** What a wet or a foggy day does. */
   sky: Record<Exclude<Sky, 'clear'>, { day: string; then: string }>;
 };
@@ -23,18 +23,20 @@ export type Campaign = {
 export const JAPAN: Campaign = {
   name: 'Japan',
   looks: ['print'], // pixel still works: open the page with ?look=pixel
-  light: { bow: 'Quick on their feet. They shoot from the trees and slip away', ranger: 'They shoot, and can draw swords. Not so quick to get away', gun: 'Every shot counts, but it takes them long to load', sword: 'Into the side of a column and out again', spear: 'They run fast, and riders don\u2019t like them', guard: 'Hard to kill and slow to leave', horse: 'In and out before anybody turns round. Trees slow them down' },
+  light: { bow: 'Fast. They shoot and escape easily', ranger: 'Good shots, but slower', gun: 'Strong shots, but slow to reload', sword: 'Strong, but slower to escape', spear: 'Fast, and strong against cavalry', guard: 'Hard to kill, but slow', horse: 'Very fast, but not between trees' },
   unit: { spear: 'Spears', guard: 'Naginata', sword: 'Samurai', bow: 'Archers', ranger: 'Yumi samurai', gun: 'Matchlocks', horse: 'Cavalry', general: 'Captain', giant: 'Oni' },
   skill: { spear: 'Spear wall', guard: 'Push', sword: 'Banzai', bow: 'Fire arrows', ranger: 'Draw swords', gun: 'Fast volley', horse: 'Charge', general: 'Rally', giant: 'Roar' },
-  words: { title: 'The road to the castle', story: 'Five battles, then the castle. The men you lose stay lost, so look after them.', end: 'The castle is yours', lost: 'The road ends here',
-    start: ['They took it in a night', 'The castle was yours until yesterday. You got out with what you could carry and whoever could walk. It\u2019s a long road back, and they\u2019re standing on all of it.'],
-    won: 'You\u2019re standing where you stood before all this, with a different army. Somebody has already started on the roof.', gone: 'There aren\u2019t enough of you left to call it an army. The castle will still be there in spring.' },
-  rival: { name: 'Lord Karasu', learns: {
-    shot: { title: 'He had the arrows counted', text: 'Lord Karasu sent for his dead, and had somebody count the arrows in them. The carpenters have been up all night: from now on his men carry shields. They only cover the front, and they burn.', card: 'He knows your archers: shields, riders.' },
-    horse: { title: 'He walked the field himself', text: 'Lord Karasu followed your hoofprints from one end of the field to the other. His samurai are handing in their swords for something longer, and somebody will stand beside his archers now. There won\u2019t be many swords left to meet yours.', card: 'He knows your riders: spears, escorts.' },
-    wall: { title: 'He won\u2019t run at that again', text: '\u201cWe ran at a hedge, and it was spears,\u201d somebody told Lord Karasu. He has sent to the coast for guns. His men will hang back now and let those do the talking. Guns are slow, and nobody likes a horse coming at them.', card: 'He knows your wall: guns, and patience.' },
-    blade: { title: 'He asked the front rank', text: 'Nobody from the front rank came back to tell Lord Karasu about your swords, so he asked the second. He\u2019s opened the armoury: long blades, and orders to stand still and let you come. Men who stand still are easy to shoot.', card: 'He knows your swords: naginatas, waiting.' },
+  // The one story everything hangs on: Karasu was your father's general and your teacher. He killed your father and took the castle.
+  // Your father's friends in the valley give you an army, and you fight your way back up the valley to take it from him.
+  words: { title: 'The road to the castle', story: 'Lord Karasu has killed your father and taken your castle. Win five battles, then take it back.', end: 'The castle is yours', lost: 'Your army is defeated',
+    start: ['The fall of Hoshino Castle', 'Lord Karasu was your father\u2019s best general, and he taught you how to fight. Tonight he betrayed your family. He killed your father and took Hoshino Castle. You escaped with a few loyal soldiers.'],
+    won: 'Lord Karasu is defeated, and your family\u2019s flag flies over Hoshino Castle again.', gone: 'Lord Karasu still rules the valley. But you are alive, and as long as you live, the war for Hoshino Castle isn\u2019t over.' },
+  rival: { name: 'Karasu', learns: {
+    shot: { title: 'Shields against arrows', text: 'Lord Karasu has seen that your archers win your battles. From now on his soldiers carry wooden shields, and more of his cavalry will hunt your archers. The shields only protect the front, and fire arrows burn them.', your: 'archers', brings: ['shields', 'more cavalry'] },
+    horse: { title: 'Spears against cavalry', text: 'Lord Karasu has seen that your cavalry wins your battles. From now on more of his soldiers carry spears, and some of them will protect his archers. That leaves him with fewer swords, so your infantry will have an easier fight.', your: 'cavalry', brings: ['more spears'] },
+    wall: { title: 'Guns against your line', text: 'Lord Karasu has seen that his men can\u2019t break your front line. From now on he brings more guns, and his infantry will try to go around you. Guns reload slowly, so your cavalry can reach them between shots.', your: 'front line', brings: ['more guns'] },
+    blade: { title: 'Naginatas against swords', text: 'Lord Karasu has seen that your swords win your battles. From now on more of his soldiers carry naginatas, and they will stand still and wait for your attack. Soldiers who stand still are easy targets for archers.', your: 'swords', brings: ['more naginatas'] },
   } },
-  sky: { rain: { day: 'Rain', then: 'slow guns, short arrows, no fire' }, fog: { day: 'Fog', then: 'nobody sees or shoots far' } },
+  sky: { rain: { day: 'Rain', then: 'slow guns, weaker bows, no fire arrows' }, fog: { day: 'Fog', then: 'nobody can see or shoot far' } },
 };
 export const LOOKS: Record<LookId, string> = { print: 'Woodblock', pixel: 'Pixel', yokai: 'Yokai', diorama: 'Miniature' };

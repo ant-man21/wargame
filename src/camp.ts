@@ -6,13 +6,17 @@ import type { Season } from './land.ts';
 import { type Scene, type Tonight, portrait } from './looks/scene.ts';
 import { type View, prizeIcon } from './looks/vista.ts';
 import { battle } from './battles.ts';
-import { type Army, LEAST, MOST, ORDER, PRIZES, type Run, ARMIES, RAISE, choose, divide, knows, men, next, offer, prize, shift, stop, take, wait, ways, wounded, type Party, marching, parties, picked } from './run.ts';
+import { type Army, LEAST, MOST, ORDER, PRIZES, type Run, ARMIES, RAISE, brief, choose, divide, knows, men, next, offer, prize, shift, stop, take, wait, ways, wounded, type Party, marching, parties, picked } from './run.ts';
+import { MARKS } from './stories.ts';
 import type { Sim } from './sim.ts';
 import type { Kind, Trick } from './units.ts';
 import { clamp } from './util.ts';
 
 const make = <T extends HTMLElement>(tag: string, cls = '', text = '') => { const e = document.createElement(tag) as T; if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const icon = (k: Kind, colour: string) => { const c = make<HTMLCanvasElement>('canvas'); c.width = c.height = 72; drawIcon(c.getContext('2d')!, k, 7, 7, 58, colour); return c; };
+
+/** One, two and three. */
+const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0] ?? '');
 
 /** Who the painter should put in camp tonight. */
 export const tonight = (run: Run, season: Season): Tonight => ({ seed: run.seed, step: run.step, men: men(run), kinds: (['spear', 'guard', 'bow', 'ranger', 'sword', 'gun'] as const).filter((k) => men(run, k)), captain: men(run, 'general') > 0, horses: men(run, 'horse') > 0, guests: run.offers, joined: run.offers.length ? null : run.took[run.took.length - 1] ?? null, season, sky: run.sky });
@@ -24,12 +28,12 @@ const DAY = { open: 'Open battle', attack: 'Attack', defend: 'Defend', ambush: '
 /** A painted scene with a few lines, and what you can do about it. `got`: what came of the last thing you did. */
 export type Page = { set: string; small?: string; title: string; text: string; got?: { kind?: Kind; text: string; up: boolean }[]; can: { say: string; hint?: string; no?: boolean; go: () => void }[] };
 /** What's different about a run after something happened to it. */
-export function since(a: Run, b: Run): NonNullable<Page['got']> {
+export function since(a: Run, b: Run, rival: string): NonNullable<Page['got']> {
   const out: NonNullable<Page['got']> = ORDER.flatMap((k) => { const d = men(b, k) - men(a, k); return d ? [{ kind: k, text: `${d > 0 ? '+' : '\u2212'}${Math.abs(d)}`, up: d > 0 }] : []; }), g = (b.grade.spear ?? 1) - (a.grade.spear ?? 1), e = b.edge / a.edge;
-  if (g) out.push({ text: g > 0 ? 'Everybody fights better' : 'Everybody fights worse', up: g > 0 });
-  if (Math.abs(e - 1) > 0.01) out.push({ text: `${Math.round(Math.abs(1 - e) * 100)}% ${e < 1 ? 'fewer' : 'more'} of them next time`, up: e < 1 });
-  if (b.host !== a.host) out.push({ text: b.host > a.host ? `He finds ${b.host - a.host} more men` : `${a.host - b.host} fewer men for him`, up: b.host < a.host });
-  if (b.marks.length > a.marks.length) out.push({ text: 'Somebody will remember this', up: true }); return out;
+  if (g) out.push({ text: g > 0 ? 'Your army fights better' : 'Your army fights worse', up: g > 0 });
+  if (Math.abs(e - 1) > 0.01) out.push({ text: `${Math.round(Math.abs(1 - e) * 100)}% ${e < 1 ? 'fewer' : 'more'} enemies next`, up: e < 1 });
+  if (b.host !== a.host) out.push({ text: b.host > a.host ? `${rival} gets ${b.host - a.host} more men` : `${rival} loses ${a.host - b.host} men`, up: b.host < a.host });
+  for (const m of b.marks) if (!a.marks.includes(m) && MARKS[m]) out.push(MARKS[m]!); return out;
 }
 
 export type CampOn = { march(): void; road(): void; chose(run: Run): Sim; back(): void; leave(): void; raid(party: Party): void; took(run: Run): void };
@@ -42,7 +46,7 @@ export class Camp {
     $('#back2').addEventListener('click', () => on.back()); $('#go2').addEventListener('click', () => on.march());
     $('#raid').addEventListener('click', () => this.raid());
     $('#leave').addEventListener('click', () => on.leave());
-    $('#rest').addEventListener('click', () => { const r = this.run, was = men(r), more = r.host; wait(r); const up = men(r) - was; r.news = `A day goes by. ${up ? `${up} of the wounded are up, and he` : 'He'} has ${r.host - more} more men.`; on.took(r); });
+    $('#rest').addEventListener('click', () => { const r = this.run, was = men(r), more = r.host; wait(r); const up = men(r) - was; r.news = `You rest for a day. ${up ? `${up} wounded can fight again. ` : ''}${camp.rival.name} gets ${r.host - more} more men.`; on.took(r); });
     $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) this.close(); });
   }
   /** Everything it says, from how the run stands. */
@@ -50,25 +54,25 @@ export class Camp {
     this.run = run; const n = run.rows.length, left = n - 1 - run.step;
     $('#road').replaceChildren(...run.rows.map((_, i) => make('i', i < run.step ? 'done' : i === run.step ? 'now' : i === n - 1 ? 'end' : '')));
     $('#road').setAttribute('aria-label', `${run.step} of ${n} battles won`);
-    $('#news').textContent = run.news || (run.step ? '' : 'The castle is a long way off yet.'); $('#news').hidden = !$('#news').textContent;
+    $('#news').textContent = run.news || (run.step ? '' : 'The castle is at the other end of the valley.'); $('#news').hidden = !$('#news').textContent;
     $('#who').hidden = !run.offers.length; $('#who').textContent = 'Three offers'; $('#mine').textContent = `Your ${men(run)} men`;
-    const many = ways(run).length; $('#next small').textContent = left ? `${left} more, then the castle` : 'The last battle'; $('#next h2').textContent = left ? (many > 1 ? 'The road forks' : 'The road goes on') : 'The castle'; 
-    const w = run.sky === 'clear' ? '' : `${this.camp.sky[run.sky].day} tomorrow: ${this.camp.sky[run.sky].then}. `, hurt = wounded(run); $('#next p').textContent = `${w}${this.camp.rival.name} has ${run.host.toLocaleString('en')} men left.`;
-    const b = $<HTMLButtonElement>('#rest'); b.hidden = !run.step; b.replaceChildren('Rest a day', make('small', '', `${hurt ? `${hurt} wounded. ` : ''}+${RAISE} for him`));
+    const many = ways(run).length; $('#next small').textContent = left ? `${left} ${left > 1 ? 'battles' : 'battle'} until the castle` : 'The last battle'; $('#next h2').textContent = left ? (many > 1 ? 'Choose a battle' : 'The next battle') : next(run).name;
+    const w = run.sky === 'clear' ? '' : `${this.camp.sky[run.sky].day} tomorrow: ${this.camp.sky[run.sky].then}. `, hurt = wounded(run); $('#next p').textContent = `${w}${hurt ? `You have ${hurt} wounded. ` : ''}${this.camp.rival.name} has ${run.host.toLocaleString('en')} men left.`;
+    const b = $<HTMLButtonElement>('#rest'); b.hidden = !run.step; b.replaceChildren('Rest a day', make('small', '', `${hurt ? 'Heals wounded, ' : ''}${this.camp.rival.name} gets ${RAISE} men`));
   }
   /** The card on the map: what's there, who's there, and what it brings. `sim`: both armies, already on the field. */
   way(run: Run, sim: Sim): void {
     this.run = run; const s = stop(run), b = next(run), have = new Map<Kind, number>(); for (const u of sim.units) if (u.side) have.set(u.kind, (have.get(u.kind) ?? 0) + u.total); for (const m of sim.later) have.set(m.kind, (have.get(m.kind) ?? 0) + (m.men ?? 0));
-    this.seen = have; $('#way small').textContent = `${DAY[b.way]}${run.sky === 'clear' ? '' : ` in the ${run.sky}`}${s.hard ? ', and more of them than usual' : ''}`; const k = Object.keys(knows(run)) as Trick[]; $('#knows').hidden = !k.length; $('#knows').replaceChildren(...k.map((t) => make('span', '', this.camp.rival.learns[t].card))); $('#way h2').textContent = b.name; $('#way p').textContent = b.brief;
+    this.seen = have; $('#way small').textContent = `${DAY[b.way]}${run.sky === 'clear' ? '' : ` in the ${run.sky}`}${s.hard ? ', more enemies than usual' : ''}`; const k = Object.keys(knows(run)) as Trick[]; $('#knows').hidden = !k.length; const l = this.camp.rival.learns; $('#knows').textContent = `${this.camp.rival.name} is ready for your ${list(k.map((t) => l[t].your))}. He brings ${list(k.flatMap((t) => l[t].brings))}.`; $('#way h2').textContent = b.name; $('#way p').textContent = brief(run);
     $('#foes').replaceChildren(...ORDER.filter((k) => have.get(k)).map((k) => { const e = make('span', '', String(have.get(k))); e.prepend(icon(k, '#b4351f')); e.title = this.camp.unit[k]; return e; })); $('#foes').setAttribute('aria-label', `Your scouts saw: ${[...have].map(([k, n]) => `${n} ${this.camp.unit[k]}`).join(', ')}`);
-    const out = picked(run), cut = out ? out.cut.reduce((a, n) => a + n, 0) : 0; $('#raid').hidden = !marching(run); $('#cut').hidden = !out; $('#cut').textContent = cut ? `${cut} of them never got here.` : 'They all got here.';
+    const out = picked(run), cut = out ? out.cut.reduce((a, n) => a + n, 0) : 0; $('#raid').hidden = !marching(run); $('#cut').hidden = !out; $('#cut').textContent = cut ? `Your ambush stopped ${cut} of them.` : 'Your ambush didn\u2019t stop anyone.';
     const w = $('#win'), p = PRIZES[s.prize]; w.hidden = !p; if (p) { const c = make<HTMLCanvasElement>('canvas'); c.width = c.height = 72; prizeIcon(c.getContext('2d')!, p.kind, 7, 7, 58, '#2f5d8c'); w.replaceChildren(document.createTextNode('If you win: '), c, make('b', '', prize(run, s))); }
   }
   /** What the scouts say about his army on the march, and who could go and meet it. */
   raid(): void {
     const run = this.run, guest: Partial<Record<Kind, string>> = { bow: 'hunters', ranger: 'yumi', gun: 'guns', sword: 'ronin', spear: 'farmers', guard: 'monks', horse: 'herd' }, all = this.seen.get('horse') ?? 0, low = (k: Kind) => this.camp.unit[k].toLowerCase();
-    this.show('Pick them off', `${next(run).march} ${all > 9 ? `${all} riders are with them, and they\u2019ll come when they hear you.` : 'No riders with them.'} Whoever you lose is lost.`, parties(run).map((p) => {
-      const [a, c] = p.kinds, b = make<HTMLButtonElement>('button', 'offer'), t = make('span'); t.append(make('b', '', a === c ? `${p.men} ${low(a)}` : `${p.men / 2} ${low(a)}, ${p.men / 2} ${low(c)}`), make('small', '', a === c ? this.camp.light[a] : 'Some shoot while the others go in')); b.append(portrait(guest[a]!, 74, '#6f86a0'), t);
+    this.show('Ambush them tonight', `${next(run).march} ${all > 9 ? `Their ${all} cavalry will come soon after you attack.` : 'They have no cavalry.'} Men you lose there are gone for good.`, parties(run).map((p) => {
+      const [a, c] = p.kinds, b = make<HTMLButtonElement>('button', 'offer'), t = make('span'); t.append(make('b', '', a === c ? `${p.men} ${low(a)}` : `${p.men / 2} ${low(a)}, ${p.men / 2} ${low(c)}`), make('small', '', a === c ? this.camp.light[a] : 'Half shoot, half attack')); b.append(portrait(guest[a]!, 74, '#6f86a0'), t);
       b.addEventListener('click', () => { this.close(); this.on.raid(p); }); return b;
     }), () => {});
   }
@@ -81,7 +85,7 @@ export class Camp {
   }
   /** Before you set out: which army, which is also how you mean to win. */
   styles(done: (id: string) => void): void {
-    this.show('Who marches with you?', 'Four armies, four ways to win.', ARMIES.map((s) => { const b = make<HTMLButtonElement>('button', 'offer'), t = make('span'), line = make('span', 'roll'); const have = new Map<Kind, number>(); for (const [k, n] of s.army) have.set(k, (have.get(k) ?? 0) + n); line.append(...[...have].map(([k, n]) => { const e = make('span', '', String(n)); e.prepend(icon(k, '#2f5d8c')); e.title = this.camp.unit[k]; return e; })); t.append(make('b', '', s.name), make('small', '', s.text), line); b.append(portrait({ anvil: 'spears', rush: 'ronin', rain: 'yumi', wall: 'monks' }[s.id]!, 74, '#6f86a0'), t); b.addEventListener('click', () => { this.close(); done(s.id); }); return b; }), () => {});
+    this.show('Choose your army', 'Your father\u2019s friends in the valley can give you one of these four armies.', ARMIES.map((s) => { const b = make<HTMLButtonElement>('button', 'offer'), t = make('span'), line = make('span', 'roll'); const have = new Map<Kind, number>(); for (const [k, n] of s.army) have.set(k, (have.get(k) ?? 0) + n); line.append(...[...have].map(([k, n]) => { const e = make('span', '', String(n)); e.prepend(icon(k, '#2f5d8c')); e.title = this.camp.unit[k]; return e; })); t.append(make('b', '', s.name), make('small', '', s.text), line); b.append(portrait({ anvil: 'spears', rush: 'ronin', rain: 'yumi', wall: 'monks' }[s.id]!, 74, '#6f86a0'), t); b.addEventListener('click', () => { this.close(); done(s.id); }); return b; }), () => {});
   }
   /** The card in a painted scene. */
   tale(p: Page): void {
@@ -102,7 +106,7 @@ export class Camp {
 
   private offers(): void {
     const run = this.run, go = this.marching;
-    this.show('Three offers', 'You can take one.', run.offers.map((id) => {
+    this.show('Three offers', 'Three visitors have come to your camp. You can accept one offer.', run.offers.map((id) => {
       const o = offer(id), b = make<HTMLButtonElement>('button', 'offer'), t = make('span'); t.append(make('b', '', o.name), make('small', '', o.text)); b.append(portrait(id, 74, '#6f86a0'), t);
       b.addEventListener('click', () => { take(run, id); run.news = `${o.name}: ${o.text[0].toLowerCase()}${o.text.slice(1)}.`; this.close(); this.on.took(run); if (go) this.on.road(); });
       return b;
@@ -124,8 +128,8 @@ export class Camp {
       less.addEventListener('click', press(-1)); more.addEventListener('click', press(1)); row.append(name, bar, less, more);
       return { row, draw: () => { draw(); less.disabled = us().length < 2; more.disabled = k === 'general' || a.army.length >= MOST || men(a, k) < (us().length + 1) * LEAST; } };
     });
-    const sub = () => `${men(a).toLocaleString('en')} men in ${a.army.length} units. Nine is the most you can lead.`, all = () => { $('#sheet p').textContent = sub(); };
-    const tip = make('p', 'tip', 'Press + to split them. Then pull the line between two units to make one bigger.'), ok = make<HTMLButtonElement>('button', 'big', 'Done'); ok.addEventListener('click', () => this.close());
+    const sub = () => `${men(a).toLocaleString('en')} men in ${a.army.length} units. You can lead nine units at most.`, all = () => { $('#sheet p').textContent = sub(); };
+    const tip = make('p', 'tip', 'Press + to split them into more units. Drag the line between two units to change their size.'), ok = make<HTMLButtonElement>('button', 'big', 'Done'); ok.addEventListener('click', () => this.close());
     rows.forEach((r) => r.draw()); this.show('Your army', sub(), [...rows.map((r) => r.row), tip, ok], done);
   }
 }

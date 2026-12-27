@@ -58,12 +58,12 @@ export class Hud {
     this.shown = key; this.acts = []; const row = $('#acts'), many = kinds.length > 2, out: HTMLElement[] = [], button = (cls: string, text: string, go: () => void, label = text) => { const b = make('button', cls, text) as HTMLButtonElement; b.setAttribute('aria-label', label); b.addEventListener('click', go); return b; };
     const drop = () => button('drop', many ? '\u2715' : 'Deselect', () => this.on.none(), 'Deselect');
     // nobody picked: no button here can upset an order
-    if (!this.picked.size) { if (undo) out.push(button('undo', 'Undo', () => this.on.undo(), 'Take back the last order')); if (deploy && !raid) { out.push(button('units', 'Units', () => this.on.units(), 'Split or join your units')); if (!undo) out.push(button('all', 'Everyone', () => this.on.all(), 'Pick everyone')); } out.push(deploy ? button('go', raid ? 'Wait for them' : 'Begin', () => this.on.begin()) : button('eye', 'Watch', () => this.on.watch(), 'Watch from the field')); if (raid && !deploy) out.push(button('stop', 'Fall back', () => this.on.away(), 'Everybody gets out of there')); }
+    if (!this.picked.size) { if (undo) out.push(button('undo', 'Undo', () => this.on.undo(), 'Take back the last order')); if (deploy && !raid) { out.push(button('units', 'Units', () => this.on.units(), 'Split or join your units')); if (!undo) out.push(button('all', 'Everyone', () => this.on.all(), 'Pick everyone')); } out.push(deploy ? button('go', raid ? 'Wait for them' : 'Begin', () => this.on.begin()) : button('eye', 'Watch', () => this.on.watch(), 'Watch from the field')); if (raid && !deploy) out.push(button('stop', 'Fall back', () => this.on.away(), 'Everyone escapes')); }
     else {
       // spears make their wall by themselves when they stand, so they need no button for it
       if (!deploy) for (const k of kinds) if (STATS[k].skill.secs) { const b = button(many ? 'act small' : 'act', '', () => this.on.skill(k), this.camp.skill[k]), pic = document.createElement('canvas'), fill = make('i'); this.icon(pic, k, FACE[this.id].paper); b.append(fill, pic); if (!many) b.append(make('span', '', this.camp.skill[k])); out.push(b); this.acts.push({ k, b, fill }); }
       if (deploy) out.push(button('go', raid ? 'Wait for them' : 'Begin', () => this.on.begin()), drop());
-      else if (raid) out.push(button('stop', 'Fall back', () => this.on.away(), 'They get out of there'), drop());
+      else if (raid) out.push(button('stop', 'Fall back', () => this.on.away(), 'They escape'), drop());
       else out.push(button('stop', 'Halt', () => this.on.stop(), 'Halt here'), drop());
     }
     row.replaceChildren(...out);

@@ -23,10 +23,11 @@ Phone war game. Vite + TypeScript, no runtime dependencies, all art drawn in cod
 - They looked at the first map of the road (places as little pictures, joined by a branching tree) and said it "is giving AI", "objects layered on top of each other like a PowerPoint". So: **no diagrams and no icons on a background.** A picture is one place, with everything standing in the same ground, light and haze. The road is now a view up the valley (`vista.ts`).
 - **Asked for next: a skirmish before the big battle.** A scouting report, then two minutes with about 50 light men picking off a marching army of up to 1,000. Light men are best but cavalry can ride them down, heavy men get run down. What you kill is missing from the big battle, and what you lose is lost.
 - After winning a whole run of v0.2 on the first try, with yumi samurai: "it feels more like a game", but "it lacks deep gameplay". The review of that run found an enemy who stood still and got shot, an army that only ever grew, and choices that cost nothing. They agreed: **"There is no counter play. The battle is fine. I brought a better strategy (outside of them not charging out) but there needs to be an adaptive element."** That's Lord Karasu (v0.3): he comes out from under arrows, learns how you win and arms his men against it, and has one army for the whole run.
+- After v0.4: "Gameplay is still solid. Biggest issue I see is the text and story sounds so stupid. It doesn't make a lot of sense." The old words were dry jokes and riddles ("Somebody will remember this"), with no story under them. All of it was rewritten in v0.5: see "The story, and how to write it".
 - "You can also order them as priorities and deliver in phases": they throw in ideas, and don't expect them all at once.
 
 ## Status
-v0.3: an enemy who adapts (see "The rival"), one enemy army for the whole run, wounded who need days, days that cost something, rain and fog. Before that, v0.2: four armies to set out with, a road that splits, eleven kinds of battle before the castle, stories with choices. v0.4: the skirmish. Later: short cut scenes that move, holding a hill or fort for as long as you can, other campaigns.
+v0.5: one story and plain words everywhere. v0.3: an enemy who adapts (see "The rival"), one enemy army for the whole run, wounded who need days, days that cost something, rain and fog. Before that, v0.2: four armies to set out with, a road that splits, eleven kinds of battle before the castle, stories with choices. v0.4: the skirmish. Later: short cut scenes that move, holding a hill or fort for as long as you can, other campaigns.
 
 ## Files (src/)
 | File | Role |
@@ -73,6 +74,14 @@ v0.3: an enemy who adapts (see "The rival"), one enemy army for the whole run, w
 - On the march they're `bare` (every blow counts double, no wall of spears), stand stunned for a few seconds, then go for you: swords chase, archers shoot but not far at men in the trees, spears close up, and the riders arrive 21 seconds after the first shot.
 - Good play brings down 25 to 70 of about 430 for 4 to 15 men. In whole runs it's a help, not a trick that wins them.
 
+## The story, and how to write it
+- **The story:** Lord Karasu was your father's best general and your teacher. In one night he killed your father and took Hoshino Castle. Your father's friends in the valley give you an army, and you fight your way up the valley to take it back. Karasu learns how you win because he knows you. The night before the castle he always sends a letter (`letter`). What you did on the way comes back: Captain Sakuma (`prisoner`, then `return`), the villagers, and a last page that names them (`epilogue`).
+- Every text has to fit that story and stand on its own. Say who somebody is and what they want. Use names, not "he", "they" or "somebody" when it isn't clear who that is.
+- Plain, serious, short sentences. No jokes, no riddles, no understatement, no half sentences that have to be worked out. The mood comes from what happens.
+- A choice says what it costs and brings in its small letters, with numbers (`hint`), and must be true: if you change what it does, change the words. The result says what happened because of your choice. `MARKS` says what a choice will be good for later.
+- The words must match the painted scene (`SETS` in `stage.ts`).
+- About 40 words for a story, 40 letters for a hint: three choices have to fit on 390 by 664 and sideways on 667 by 375 without scrolling.
+
 ## Key ideas
 - x is left to right, y away from you, in metres. Side 0 is you, in the south. In WebGL that's `(x, height, -y)`.
 - `Cam.tilt` is 0 behind your army and 1 straight above. Orders is 1, watching is 0.
@@ -84,7 +93,7 @@ v0.3: an enemy who adapts (see "The rival"), one enemy army for the whole run, w
 - The battle steps 30 times a second and drawing glides between steps, which is what keeps slow motion smooth.
 - A bigger army is bigger units, not more of them: nine is what a thumb can command.
 - `streamY` and `roadX` exist twice, in `land.ts` and as shader code in `GLSL_LAND`. Change both. The shader gets each map's numbers as uniforms.
-- **To add a battle**: a recipe in `places.ts`, an entry in `BATTLES`, and what it looks like from the road in `PLACES` in `vista.ts`. The run, the list and the tests pick it up. **To add an offer**: an entry in `OFFERS` and a visitor of the same name in `GUESTS`. **To add a story**: an entry in `STORIES` and a set of the same name in `SETS`.
+- **To add a battle**: a recipe in `places.ts`, an entry in `BATTLES`, and what it looks like from the road in `PLACES` in `vista.ts`. The run, the list and the tests pick it up. **To add an offer**: an entry in `OFFERS` and a visitor of the same name in `GUESTS`. **To add a story**: an entry in `STORIES` and a set of the same name in `SETS`. `due` ones come before all others.
 - Pictures of a landscape are painted from the back to the front from one sorted list (`Valley.put`), sizes come from `size(y)`, haze goes in between, and washes of colour fade out at the bottom so nothing has an edge where it meets the ground. That's what makes it one place.
 - Walls belong to `land.holder`, who walks through his own shut gate. Everybody else has to break it.
 - Naginatas keep their wall up while they walk, but not while pushing past somebody (`free`). Yumi samurai stop shooting and charge when their skill is on.

@@ -20,9 +20,9 @@ import { Overlay, type Plan } from './overlay.ts';
 import { Record, called, names } from './record.ts';
 import type { PlaceId } from './places.ts';
 import { Column } from './raid.ts';
-import { type Party, type Run, ARMIES, OFFERS, choose, marching, parties, raid, raided, ways, type Squad, answer, begin, field, first, knows, men, mend, next as nextUp, prize, roll, single, stop, won, wounded } from './run.ts';
+import { type Party, type Run, ARMIES, OFFERS, choose, marching, parties, raid, raided, ways, type Squad, answer, begin, brief, field, first, knows, men, mend, next as nextUp, prize, roll, single, stop, won, wounded } from './run.ts';
 import { STEP, type Sim, type Told, type Unit } from './sim.ts';
-import { story } from './stories.ts';
+import { epilogue, story } from './stories.ts';
 import { type Sky, land } from './land.ts';
 import { listen } from './touch.ts';
 import type { Trick } from './units.ts';
@@ -50,11 +50,11 @@ let run: Run | null = null, solo: { id: PlaceId; seed: number; army: Squad[]; sk
 const SAVED = 'wargame.run';
 const keep = () => { try { if (run) localStorage.setItem(SAVED, JSON.stringify(run)); else localStorage.removeItem(SAVED); } catch { /* private window: it lasts as long as the page does */ } };
 try { run = mend(JSON.parse(localStorage.getItem(SAVED) ?? 'null')); } catch { /* nothing saved, or not one of ours */ }
-const EVENING = { id: 'march', name: 'The forest road', task: 'Pick them off and get away', brief: 'His whole army has to come by here. Nobody knows you\u2019re in the trees.', goal: () => ({ kind: 'raid' as const }) };
+const EVENING = { id: 'march', name: 'The ambush', task: 'Kill as many as you can, then escape', brief: 'Karasu\u2019s army has to march past here. They don\u2019t know that you are hiding in the trees.', goal: () => ({ kind: 'raid' as const }) };
 const fought = (): { id: string; name: string; task: string; brief: string; goal: () => { kind: string } } => (out ? EVENING : solo ? battle(solo.id) : nextUp(run!)), dice = () => 1 + Math.floor(Math.random() * 9000);
 const notes = new Record(() => { $('#noted').hidden = !notes.works; kept(); });
 const note = (text: string) => notes.add(sim, text);
-const kept = () => { $('#kept').hidden = !window.claude; $('#kept').textContent = notes.works ? 'Saved for Claude to look at.' : 'This battle could not be saved for Claude.'; };
+const kept = () => { $('#kept').hidden = !window.claude; $('#kept').textContent = notes.works ? 'Claude can see how this battle went.' : 'This battle couldn\u2019t be saved for Claude.'; };
 
 // ---- camera. Two views: orders from straight above, and watching from down on the field
 /** Points at the top and the bottom that the buttons cover in the orders view. */
@@ -122,7 +122,7 @@ function to(next_: Mode): void {
   if (mode === 'menu' || mode === 'camp') {
     if (was === 'fight') { note('left'); notes.save(); }
     solo = out = null; sim = field(run ?? begin(3)); clean(); watching = true; led = false; document.body.dataset.view = 'watch';
-    if (mode === 'camp') tent.open(run!); else { $('#go').hidden = !run; $('#new').className = run ? 'plain' : 'big'; $('#new').textContent = run ? 'Start again' : 'Set out'; if (run) $('#go').textContent = `Go on: ${men(run)} men, ${run.step} won`; }
+    if (mode === 'camp') tent.open(run!); else { $('#go').hidden = !run; $('#new').className = run ? 'plain' : 'big'; $('#new').textContent = run ? 'New run' : 'Start'; if (run) $('#go').textContent = `Continue: ${men(run)} men, ${run.step} won`; }
     paint();
   }
   if (mode === 'tale') { clean(); watching = true; led = false; document.body.dataset.view = 'watch'; if (page) tent.tale(page); paint(); }
@@ -130,7 +130,7 @@ function to(next_: Mode): void {
   hang();
   if (mode === 'deploy') {
     const b = fought(); map = plain(); watching = true; led = false; document.body.dataset.view = 'watch'; Object.assign(cam, { x: 6, y: land.line - 26, span: H > W ? 40 : 46, tilt: 0 }); goal = null; intro = 3.4; if (out) { const u = sim.units[0]; cam.x = u.x * 0.8; cam.y = u.y - 26; }
-    $('#title small').textContent = b.task; $('#title h2').textContent = b.name; $('#title p').textContent = land.sky && land.sky !== 'clear' ? `${camp.sky[land.sky].day}: ${camp.sky[land.sky].then}.` : b.brief; $('#title').hidden = false;
+    $('#title small').textContent = b.task; $('#title h2').textContent = b.name; $('#title p').textContent = land.sky && land.sky !== 'clear' ? `${camp.sky[land.sky].day}: ${camp.sky[land.sky].then}.` : !solo && !out && run ? brief(run) : b.brief; $('#title').hidden = false;
     notes.start({ men: sim.count(0), foes: sim.count(1) + sim.later.reduce((n, m) => n + (m.men ?? 0), 0), place: b.id, goal: b.goal().kind, odds: solo ? (fair ? 'even' : 'outnumbered') : `run, ${out ? 'the evening before ' : ''}battle ${run!.step + 1}`, seed: solo ? solo.seed : run!.seed, go, army: roll(out ? sim.units.filter((u) => !u.side).map((u) => ({ kind: u.kind, men: u.total })) : solo ? solo.army : run!.army), took: solo ? '' : run!.took.join(' '), season: land.season, sky: land.sky ?? 'clear', ...(solo ? {} : { day: run!.day, host: run!.host, knows: Object.entries(knows(run!)).map(([t, k]) => `${t}${k.toFixed(1)}`).join(' '), hurt: wounded(run!) }), screen: `${W}x${H}` });
   }
   if (mode === 'over') { watch(true); led = true; }
@@ -142,25 +142,27 @@ const row = (list: [string, string][]) => $('#told').replaceChildren(...list.map
 /** Back from the road: who fell, and what's left of what you'll meet. */
 function returned(): void {
   shown = true; const got = raided(run!, sim), down = got.cut.reduce((a, n) => a + n, 0), sent = sim.units.reduce((n, u) => n + (u.side ? 0 : u.total), 0); keep(); $('#shout').hidden = true;
-  $('#end h2').textContent = !down ? 'They got by' : down > got.lost * 2 ? (got.lost < 6 ? 'Gone like ghosts' : 'A good evening\u2019s work') : down > got.lost ? 'It cost them more than you' : 'That went badly'; $('#end').dataset.won = String(down > got.lost);
-  $('#end .why').hidden = true; row([['Missing from his army', String(down)], ['You lost', `${got.lost} of ${sent}`], [`Waiting for you now`, `${(sim.goal as { all: number }).all - down} men`]]);
+  $('#end h2').textContent = !down ? 'The enemy got past you' : down > got.lost * 2 ? (got.lost < 6 ? 'A perfect ambush' : 'A successful ambush') : down > got.lost ? 'They lost more than you' : 'The ambush failed'; $('#end').dataset.won = String(down > got.lost);
+  $('#end .why').hidden = true; row([['Enemies stopped', String(down)], ['Men you lost', `${got.lost} of ${sent}`], [`Left for the battle`, `${(sim.goal as { all: number }).all - down} men`]]);
   $('#again').textContent = 'Back to the road'; $('#change').hidden = true; $('#end').hidden = false; kept();
 }
+/** The last page of the run you've just won. */
+let closing = '';
 function finish(): void {
   if (out) { returned(); return; }
   shown = true; const win = sim.winner === 0, mine = sim.units.filter((u) => u.side === 0), best = mine.reduce((a, b) => (b.kills > a.kills ? b : a)), min = Math.floor(sim.ended / 60), sec = String(Math.floor(sim.ended % 60)).padStart(2, '0');
-  const left = mine.reduce((n, u) => n + u.men.length, 0), all = mine.reduce((n, u) => n + u.total, 0), dead = sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0), b = fought();
-  const list: [string, string][] = [['Your men left', `${left} of ${all}`], ['Enemies killed', String(dead)], ['Most kills', `${camp.unit[best.kind]}, ${best.kills}`], ['It took', `${min}:${sec}`]];
+  const left = mine.reduce((n, u) => n + u.men.length, 0), all = mine.reduce((n, u) => n + u.total, 0), dead = sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0);
+  const list: [string, string][] = [['Men left', `${left} of ${all}`], ['Enemies killed', String(dead)], ['Most kills', `${camp.unit[best.kind]}, ${best.kills}`], ['Time', `${min}:${sec}`]];
   let title = win ? 'You won' : 'You lost', again = 'Fight again', other = 'Another battle';
   if (!solo && run) {
     if (win) {
       const got = prize(run, stop(run)); won(run, sim); go = 0; const last = run.step === run.rows.length;
-      if (last) { title = camp.words.end; list.splice(0, list.length, ['Men who saw it', `${men(run)}`], ['Men you lost on the way', String(run.lost)], ['Enemies killed', String(run.killed)], ['It took', `${run.rows.length} battles`]); run = null; again = 'Go in'; other = ''; }
-      else { list.splice(3, 1); list.push(['You fought for', got], ['Your army now', `${men(run)} men`], [`${camp.rival.name} has left`, run.host.toLocaleString('en')]); again = 'Make camp'; other = ''; }
+      if (last) { title = camp.words.end; list.splice(0, list.length, ['Your army', `${men(run)} men`], ['Men you lost', String(run.lost)], ['Enemies killed', String(run.killed)], ['Days', String(run.day)]); closing = epilogue(run, camp.words.won); run = null; again = 'Continue'; other = ''; }
+      else { list.splice(3, 1); list.push(['Your reward', got], ['Your army now', `${men(run)} men`], [`${camp.rival.name}\u2019s army now`, `${run.host.toLocaleString('en')} men`]); again = 'Continue'; other = ''; }
       keep();
-    } else { again = 'Fight it again'; other = 'Give up the road'; }
+    } else { again = 'Try again'; other = 'Give up this run'; }
   }
-  $('#end h2').textContent = title; $('#end').dataset.won = String(win); $('#end .why').textContent = win ? (!solo && run ? `Some of the fallen got up again.${wounded(run) ? ` ${wounded(run)} are hurt, and need a few days.` : ''} The castle is nearer.` : '') : `${b.name} is theirs.`; $('#end .why').hidden = !$('#end .why').textContent;
+  $('#end h2').textContent = title; $('#end').dataset.won = String(win); $('#end .why').textContent = win ? (!solo && run ? `${wounded(run) ? `${wounded(run)} of your men are wounded and need a few days to recover. ` : ''}You are one battle closer to the castle.` : '') : !solo && run ? 'You can fight this battle again with the same army.' : ''; $('#end .why').hidden = !$('#end .why').textContent;
   row(list); $('#again').textContent = again; $('#change').textContent = other; $('#change').hidden = !other; $('#end').hidden = false; kept();
 }
 function pause(on: boolean): void { if ((mode !== 'fight' && mode !== 'deploy') || (on && intro > 0)) return; if (on !== paused) { note(on ? `pause ${Math.round(fps)}fps` : 'go on'); if (on) notes.save(); }
@@ -169,9 +171,9 @@ function pause(on: boolean): void { if ((mode !== 'fight' && mode !== 'deploy') 
 function task(): void {
   const g = sim.goal, e = $('#task'); let s = '';
   if (mode === 'fight' && sim.winner === null) {
-    if (g.kind === 'raid') { const t = Math.max(0, Math.ceil(g.secs - sim.time)), down = sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0); s = `${t ? `Dark in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : 'Dark: everybody out'}${down ? `, ${down} down` : ''}`; }
+    if (g.kind === 'raid') { const t = Math.max(0, Math.ceil(g.secs - sim.time)), down = sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0); s = `${t ? `Night in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : 'Too dark: fall back'}${down ? `, ${down} killed` : ''}`; }
     else if (g.kind === 'hold' || (g.kind === 'keep' && sim.taken < 0.2 && sim.time > 7)) { const t = Math.max(0, Math.ceil(g.secs - sim.time)); s = `${g.kind === 'hold' ? 'Dawn' : 'Help comes'} in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
-    else if (g.kind === 'keep' && sim.taken >= 0.2) s = `Get them out: ${Math.ceil(g.lose - sim.taken)}`;
+    else if (g.kind === 'keep' && sim.taken >= 0.2) s = `Drive them out: ${Math.ceil(g.lose - sim.taken)}`;
     else if (g.kind === 'take') s = sim.taken > 0.1 ? `Hold it: ${Math.ceil(g.secs - sim.taken)}` : fought().task;
     else if (sim.time < 7) s = fought().task;
   }
@@ -183,9 +185,9 @@ function shout(text: string): void { const e = $('#shout'); e.hidden = true; voi
 /** One line of help until you've done the thing once. */
 function tell(): void {
   let s = ''; const has = hud.picked.size > 0; if (intro > 0) { hud.hint(''); return; }
-  if (out && (mode === 'deploy' || mode === 'fight')) { s = plan ? 'Slide back down here to cancel' : mode === 'deploy' ? (has ? 'Tap the trees they should wait in' : 'They come from the north. Pick your trees') : has ? 'Tap who to hit, or where to go' : !(captain as Column).alarm ? 'Nobody shoots until you pick who to hit' : 'Fall back before they catch you'; hud.hint(s); return; }
-  if (mode === 'deploy') s = !did.line ? (has ? 'Draw a line on the field: they form up on it' : 'Slide along the cards to pick your men') : 'Ready? The enemy waits for you';
-  else if (mode === 'fight') s = plan ? 'Slide back down here to cancel' : !did.attack ? (has ? 'Now tap an enemy, or where to go' : 'Tap one of your units') : !did.watch && !has ? 'Tap Watch to see it from the field' : '';
+  if (out && (mode === 'deploy' || mode === 'fight')) { s = plan ? 'Slide back down here to cancel' : mode === 'deploy' ? (has ? 'Tap the trees where they should hide' : 'The enemy comes from the north. Tap a unit to move it') : has ? 'Tap an enemy to attack, or a place to go' : !(captain as Column).alarm ? 'Your men stay hidden until you give an order' : 'Tap Fall back before they catch you'; hud.hint(s); return; }
+  if (mode === 'deploy') s = !did.line ? (has ? 'Draw a line where they should stand' : 'Slide along the cards to pick units') : 'Tap Begin when you are ready';
+  else if (mode === 'fight') s = plan ? 'Slide back down here to cancel' : !did.attack ? (has ? 'Tap an enemy to attack, or a place to go' : 'Tap one of your units') : !did.watch && !has ? 'Tap Watch to see it from the field' : '';
   hud.hint(s);
 }
 
@@ -287,18 +289,18 @@ const one = <T,>(box: string, read: (b: HTMLButtonElement) => T, put: (v: T) => 
 $('#places').replaceChildren(...BATTLES.map((q) => { const b = document.createElement('button'); b.textContent = q.name; b.dataset.id = q.id; b.setAttribute('aria-pressed', String(q.id === where)); return b; }));
 one('#places', (b) => b.dataset.id as PlaceId, (v) => { where = v; }); one('#size', (b) => +b.dataset.k!, (v) => { size = v; }); one('#fair', (b) => b.dataset.fair === '1', (v) => { fair = v; });
 $('#army').replaceChildren(...ARMIES.map((q) => { const b = document.createElement('button'); b.textContent = q.name; b.dataset.id = q.id; b.setAttribute('aria-pressed', String(q.id === style)); return b; })); one('#army', (b) => b.dataset.id!, (v) => { style = v; });
-const alone = () => { solo = { id: where, seed: dice(), army: first(size, style) }; go = 0; set(); to('deploy'); }, setOut = () => turn({ set: 'start', title: camp.words.start[0], text: camp.words.start[1], can: [{ say: 'Who\u2019s still with you?', go: () => tent.styles((id_) => { run = begin(dice(), id_); go = 0; keep(); to('camp'); }) }] });
+const alone = () => { solo = { id: where, seed: dice(), army: first(size, style) }; go = 0; set(); to('deploy'); }, setOut = () => turn({ set: 'start', title: camp.words.start[0], text: camp.words.start[1], can: [{ say: 'Gather an army', go: () => tent.styles((id_) => { run = begin(dice(), id_); go = 0; keep(); to('camp'); }) }] });
 /** Turns to the next painted scene. The picture stays as it is if it's the same one. */
 function turn(p: Page): void { const same = page?.set === p.set && mode === 'tale'; page = p; if (same) tent.tale(p); else to('tale'); }
 /** On the way to camp something may happen. */
 function onward(): void {
-  if (run?.word) { const w = run.word, l = camp.rival.learns[w]; turn({ set: `rival.${w}`, small: 'Meanwhile, at the castle', title: l.title, text: l.text, can: [{ say: 'Go on', go: () => { run!.word = ''; keep(); onward(); } }] }); return; }
+  if (run?.word) { const w = run.word, l = camp.rival.learns[w]; turn({ set: `rival.${w}`, small: 'At Hoshino Castle', title: l.title, text: l.text, can: [{ say: 'Continue', go: () => { run!.word = ''; keep(); onward(); } }] }); return; }
   const s = run && story(run.story ?? ''); if (!run || !s) { to('camp'); return; } const r = run;
-  turn({ set: s.id, small: 'On the road', title: s.title, text: s.text, can: s.choices.map((c, i) => ({ say: c.say, hint: c.hint, no: !!c.ok && !c.ok(r), go: () => { const was = structuredClone(r), said = answer(r, i); keep(); turn({ set: s.id, title: s.title, text: said, got: different(was, r), can: [{ say: 'Make camp', go: () => to('camp') }] }); } })) });
+  turn({ set: s.id, small: 'On the road', title: s.title, text: s.text, can: s.choices.map((c, i) => ({ say: c.say, hint: c.hint, no: !!c.ok && !c.ok(r), go: () => { const was = structuredClone(r), said = answer(r, i); keep(); turn({ set: s.id, title: s.title, text: said, got: different(was, r, camp.rival.name), can: [{ say: 'Make camp', go: () => to('camp') }] }); } })) });
 }
-const ending = (win: boolean) => turn({ set: win ? 'won' : 'lost', title: win ? camp.words.end : camp.words.lost, text: win ? camp.words.won : camp.words.gone, can: [{ say: 'Set out again', go: setOut }] });
+const ending = (win: boolean) => turn({ set: win ? 'won' : 'lost', title: win ? camp.words.end : camp.words.lost, text: win ? closing || camp.words.won : camp.words.gone, can: [{ say: 'Start a new run', go: setOut }] });
 $('#go').addEventListener('click', () => { go = 0; onward(); }); $('#back3').addEventListener('click', () => to('menu'));
-$('#new').addEventListener('click', () => { const b = $('#new'); if (run && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Lose this run and start again?'; setTimeout(() => { b.dataset.sure = ''; if (mode === 'menu' && run) b.textContent = 'Start again'; }, 3500); return; } b.dataset.sure = ''; setOut(); });
+$('#new').addEventListener('click', () => { const b = $('#new'); if (run && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Give up this run and start again?'; setTimeout(() => { b.dataset.sure = ''; if (mode === 'menu' && run) b.textContent = 'New run'; }, 3500); return; } b.dataset.sure = ''; setOut(); });
 $('#one').addEventListener('click', () => { $('#menu').hidden = true; $('#pick').hidden = false; }); $('#back').addEventListener('click', () => { $('#menu').hidden = false; $('#pick').hidden = true; });
 $('#play').addEventListener('click', alone);
 $('#again').addEventListener('click', () => { if (out) to('road'); else if (solo) { go++; solo.seed++; set(); to('deploy'); } else if (!run) ending(true); else if (sim.winner === 0) onward(); else { go++; set(); to('deploy'); } });
@@ -333,7 +335,7 @@ function steady(real: number): void {
 let last = performance.now(), count = 0, every = 1, fps = 60, work = 0;
 /** Things worth telling you about, from the last step. */
 function hear(): void {
-  for (const e of sim.events) if (e.t === 'alarm') { shout('They know you\u2019re here!'); tell(); } else if (e.t === 'arrive' && out) { if (e.kind === 'horse') shout('Riders!'); } else if (e.t === 'arrive' && e.kind) shout(`${camp.unit[e.kind]} from the ${Math.abs(e.x) > 45 ? (e.x < 0 ? 'west' : 'east') : 'north'}!`); else if (e.t === 'gate') shout('The gate is down!'); else if (e.t === 'sally') shout('They\u2019re coming out at you!'); else if (e.t === 'back') shout('They\u2019re falling back to the yard!'); else if (e.t === 'burnt') shout(e.side ? 'Their shields have burnt!' : 'Your shields have burnt!');
+  for (const e of sim.events) if (e.t === 'alarm') { shout('The enemy has seen you!'); tell(); } else if (e.t === 'arrive' && out) { if (e.kind === 'horse') shout('Enemy cavalry!'); } else if (e.t === 'arrive' && e.kind) shout(`Enemy ${camp.unit[e.kind].toLowerCase()} from the ${Math.abs(e.x) > 45 ? (e.x < 0 ? 'west' : 'east') : 'north'}!`); else if (e.t === 'gate') shout('The gate is broken!'); else if (e.t === 'sally') shout('The enemy is coming out to attack!'); else if (e.t === 'back') shout('The enemy is falling back!'); else if (e.t === 'burnt') shout(e.side ? 'Their shields have burned!' : 'Your shields have burned!');
   sim.events.length = 0;
 }
 function frame(now: number): void {

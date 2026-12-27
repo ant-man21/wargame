@@ -52,17 +52,17 @@ export const ORDER: Kind[] = ['spear', 'guard', 'sword', 'bow', 'ranger', 'gun',
 /** How many of them wait at each step, and how good they are. */
 export const MIGHT = [380, 425, 470, 515, 565, 775], GRADE = [0.7, 0.75, 0.78, 0.8, 0.82, 0.84];
 /** All he has when you set out, how many more he raises for every day you give him, and the share of what's left that stands at the castle. */
-export const HOST = 2400, RAISE = 60, HOME = 0.6;
+export const HOST = 2400, RAISE = 60, HOME = 0.6; // some stories and offers say how many he gets in a day: change it there too
 /** How many you'd find at the castle if you got there today. */
 export const garrison = (run: Pick<Run, 'host'>): number => Math.round(clamp(run.host * HOME, 260, 900));
 
 /** Four ways to win, and the army for each. The better the men, the fewer you get. */
 export type Style = { id: string; name: string; text: string; army: [Kind, number][] };
 export const ARMIES: Style[] = [
-  { id: 'anvil', name: 'Hammer and anvil', text: 'Hold them with the spears. Hit them from behind with the rest.', army: [['spear', 300], ['sword', 36], ['sword', 36], ['bow', 40], ['bow', 40], ['horse', 48]] },
-  { id: 'rush', name: 'The rush', text: 'Samurai, and a lot of them. Be on them before they\u2019re ready.', army: [['sword', 75], ['sword', 75], ['sword', 75], ['spear', 60], ['horse', 35], ['horse', 35]] },
-  { id: 'rain', name: 'Arrows, then swords', text: 'Yumi samurai. They shoot until it\u2019s time to draw.', army: [['guard', 70], ['ranger', 66], ['ranger', 66], ['ranger', 66], ['sword', 50]] },
-  { id: 'wall', name: 'The walking wall', text: 'Naginatas in heavy armour. Their wall stays up while they walk.', army: [['guard', 80], ['guard', 80], ['guard', 80], ['bow', 45], ['bow', 45], ['horse', 30]] },
+  { id: 'anvil', name: 'Hammer and anvil', text: 'Hold the enemy with your spears, then attack from behind with the others.', army: [['spear', 300], ['sword', 36], ['sword', 36], ['bow', 40], ['bow', 40], ['horse', 48]] },
+  { id: 'rush', name: 'Sword rush', text: 'Many samurai. Attack fast, before the enemy is ready.', army: [['sword', 75], ['sword', 75], ['sword', 75], ['spear', 60], ['horse', 35], ['horse', 35]] },
+  { id: 'rain', name: 'Arrows, then swords', text: 'Yumi samurai shoot first, then draw their swords.', army: [['guard', 70], ['ranger', 66], ['ranger', 66], ['ranger', 66], ['sword', 50]] },
+  { id: 'wall', name: 'The moving wall', text: 'Naginatas in heavy armour. They keep their line even while they walk.', army: [['guard', 80], ['guard', 80], ['guard', 80], ['bow', 45], ['bow', 45], ['horse', 30]] },
 ];
 /** The army you set out with: `size` 1 is 500 spears and the rest, or as many as they're worth. */
 export const first = (size: number, style = 'anvil'): Squad[] => (ARMIES.find((s) => s.id === style) ?? ARMIES[0]).army.map(([kind, n]) => ({ kind, men: n * size }));
@@ -96,6 +96,8 @@ export const choose = (run: Run, i: number): void => { if (ways(run).includes(i)
 export const stop = (run: Run): Stop => run.rows[run.step][run.path[run.step] ?? ways(run)[0]];
 export const men = (run: Army, k?: Kind) => run.army.reduce((n, s) => n + (!k || s.kind === k ? s.men : 0), 0);
 export const next = (run: Run) => battle(stop(run).id);
+/** What you're told before it. If Captain Sakuma went back to open the gate, it's open. */
+export const brief = (run: Run): string => (stop(run).id === 'castle' && run.marks.includes('gate') ? 'Captain Sakuma has kept his word: the gate is open. Karasu\u2019s men are waiting behind it.' : next(run).brief);
 const dice = (run: Run, salt: number) => { const r = rng(run.seed * 977 + run.step * 131 + salt); for (let i = 0; i < 4; i++) r(); return r; };
 
 // ---- your army: how the men are shared out
@@ -155,11 +157,11 @@ export function stand(army: Squad[], run?: Pick<Run, 'grade' | 'quiver' | 'marks
 
 // ---- the next battle, and what's left of you after it
 /** How many of them there are, times the usual for this far along. What you did on the way counts here. */
-export const odds = (run: Run, s = stop(run)): number => run.edge * (s.hard ? 1.16 : 1) * (s.id === 'castle' ? (run.marks.includes('stone') ? 0.88 : 1) * (run.marks.includes('liar') ? 1.08 : 1) : 1);
+export const odds = (run: Run, s = stop(run)): number => run.edge * (s.hard ? 1.16 : 1) * (s.id === 'castle' ? (run.marks.includes('stone') ? 0.88 : 1) : 1);
 /** Makes the map of the next battle and puts both armies on it. `go` counts how often you've tried it. `same`: the map is still there. */
 export function field(run: Run, go = 0, same = false): Sim {
   const b = next(run); if (!same) place(b.id, run.seed * 10 + run.step, run.step); land.sky = run.sky;
-  if (b.id === 'castle' && run.marks.includes('gate')) for (const g of land.gaps) g.hp = 0; // somebody inside kept his word
+  if (b.id === 'castle' && run.marks.includes('gate')) for (const g of land.gaps) g.hp = 0; // Captain Sakuma kept his word
   return new Sim(stand(run.army, run), theirs(run, b), run.seed + run.step * 7 + go * 101, b.goal());
 }
 /** Who you'd meet there: armed for you, and without those you've already picked off on the road. */
@@ -241,8 +243,8 @@ export type Prize = { kind: Kind | 'arrows' | 'steel'; text: (n: number) => stri
 const troop = (kind: Kind, n: number, what: string): Prize => ({ kind, n, text: (k) => `${k} ${what}`, take: (r, k) => add(r, kind, k) });
 export const PRIZES: Record<string, Prize> = {
   spears: troop('spear', 45, 'spears'), guards: troop('guard', 22, 'naginatas'), swords: troop('sword', 25, 'samurai'), bows: troop('bow', 30, 'archers'), rangers: troop('ranger', 20, 'yumi samurai'), guns: troop('gun', 24, 'matchlocks'), horses: troop('horse', 18, 'riders'),
-  arrows: { kind: 'arrows', n: 25, text: (k) => `${k}% more arrows and shot`, take: (r, k) => { r.quiver = Math.min(2.5, r.quiver + k / 100); } },
-  steel: { kind: 'steel', n: 6, text: () => 'good steel for all', take: (r, k) => better(r, k / 100, ...ORDER) },
+  arrows: { kind: 'arrows', n: 25, text: (k) => `${k}% more ammunition`, take: (r, k) => { r.quiver = Math.min(2.5, r.quiver + k / 100); } },
+  steel: { kind: 'steel', n: 6, text: () => 'better weapons for all', take: (r, k) => better(r, k / 100, ...ORDER) },
 };
 export const much = (run: Run, s: Stop): number => Math.round((PRIZES[s.prize]?.n ?? 0) * (1 + 0.12 * run.rows.findIndex((row) => row.includes(s))) * (s.hard ? 1.6 : 1));
 export const prize = (run: Run, s: Stop): string => PRIZES[s.prize]?.text(much(run, s)) ?? '';
@@ -251,26 +253,26 @@ export const prize = (run: Run, s: Stop): string => PRIZES[s.prize]?.text(much(r
 export type Offer = { id: string; name: string; text: string; kind?: Kind; ok?: (run: Run) => boolean; take: (run: Run) => void };
 export const better = (run: Run, by: number, ...k: Kind[]) => { for (const q of k) run.grade[q] = (run.grade[q] ?? 1) + by; };
 export const OFFERS: Offer[] = [
-  { id: 'farmers', name: 'Farmers with spears', text: '80 more spears', kind: 'spear', take: (r) => add(r, 'spear', 80) },
-  { id: 'ronin', name: 'Masterless samurai', text: '40 more samurai', kind: 'sword', take: (r) => add(r, 'sword', 40) },
-  { id: 'monks', name: 'Monks with long blades', text: '35 naginatas in heavy armour', kind: 'guard', take: (r) => add(r, 'guard', 35) },
-  { id: 'yumi', name: 'Samurai who can shoot', text: '32 yumi samurai', kind: 'ranger', take: (r) => add(r, 'ranger', 32) },
-  { id: 'hunters', name: 'Hunters from the hills', text: '45 more archers', kind: 'bow', take: (r) => add(r, 'bow', 45) },
-  { id: 'herd', name: 'A herd of horses', text: '50 of your spears ride: 50 more cavalry', kind: 'horse', ok: (r) => men(r, 'spear') >= 110, take: (r) => { add(r, 'spear', -50); add(r, 'horse', 50); } },
-  { id: 'guns', name: 'Traders with matchlocks', text: '40 men with guns', kind: 'gun', take: (r) => add(r, 'gun', 40) },
-  { id: 'captain', name: 'A captain without an army', text: 'He steadies men near him and calls back those who ran', kind: 'general', ok: (r) => !men(r, 'general') && r.army.length < MOST, take: (r) => add(r, 'general', 14) },
-  { id: 'fletcher', name: 'A fletcher', text: 'Archers and guns shoot half as long again', kind: 'bow', ok: (r) => r.quiver < 2 && men(r, 'bow') + men(r, 'gun') + men(r, 'ranger') > 30, take: (r) => { r.quiver += 0.5; } },
-  { id: 'smith', name: 'A swordsmith', text: 'Samurai, naginatas and cavalry hit much harder', kind: 'sword', ok: (r) => men(r, 'sword') + men(r, 'ranger') + men(r, 'guard') + men(r, 'horse') > 30, take: (r) => better(r, 0.18, 'sword', 'ranger', 'guard', 'horse') },
-  { id: 'spears', name: 'Longer spears', text: 'Your spears are much harder to break', kind: 'spear', ok: (r) => men(r, 'spear') > 60, take: (r) => better(r, 0.16, 'spear') },
-  { id: 'drill', name: 'Drill for a day', text: 'Everybody gets better, and he has a day more', take: (r) => { better(r, 0.09, ...ORDER); wait(r); } },
-  { id: 'boards', name: 'A carpenter', text: 'Wooden shields for your spears: arrows and shot from the front hardly hurt them', kind: 'spear', ok: (r) => men(r, 'spear') >= 60 && !r.marks.includes('boards'), take: (r) => { r.marks.push('boards'); } },
-  { id: 'actors', name: 'Travelling players', text: 'They march about in your coats. He forgets what he knew about you', ok: (r) => Object.keys(knows(r)).length > 0, take: (r) => { r.mind = {}; } },
-  { id: 'healer', name: 'A healer', text: 'All your wounded are back on their feet, and a few you\u2019d given up on', ok: (r) => wounded(r) > 24, take: (r) => { heal(r, 1); for (const s of r.army) s.men += Math.round(s.men / 20); } },
+  { id: 'farmers', name: 'Farmers', text: '80 farmers with spears join you', kind: 'spear', take: (r) => add(r, 'spear', 80) },
+  { id: 'ronin', name: 'Samurai without a lord', text: '40 samurai join you', kind: 'sword', take: (r) => add(r, 'sword', 40) },
+  { id: 'monks', name: 'Warrior monks', text: '35 monks with naginatas and heavy armour join you', kind: 'guard', take: (r) => add(r, 'guard', 35) },
+  { id: 'yumi', name: 'Yumi samurai', text: '32 samurai with bows and swords join you', kind: 'ranger', take: (r) => add(r, 'ranger', 32) },
+  { id: 'hunters', name: 'Hunters', text: '45 archers join you', kind: 'bow', take: (r) => add(r, 'bow', 45) },
+  { id: 'herd', name: 'A horse trader', text: '50 of your spearmen become cavalry', kind: 'horse', ok: (r) => men(r, 'spear') >= 110, take: (r) => { add(r, 'spear', -50); add(r, 'horse', 50); } },
+  { id: 'guns', name: 'Gun traders', text: '40 men with matchlock guns join you', kind: 'gun', take: (r) => add(r, 'gun', 40) },
+  { id: 'captain', name: 'An experienced captain', text: 'He gives soldiers near him courage and brings back those who run away', kind: 'general', ok: (r) => !men(r, 'general') && r.army.length < MOST, take: (r) => add(r, 'general', 14) },
+  { id: 'fletcher', name: 'An arrow maker', text: '50% more ammunition for your archers and guns', kind: 'bow', ok: (r) => r.quiver < 2 && men(r, 'bow') + men(r, 'gun') + men(r, 'ranger') > 30, take: (r) => { r.quiver += 0.5; } },
+  { id: 'smith', name: 'A swordsmith', text: 'Your samurai, naginatas and cavalry fight much better', kind: 'sword', ok: (r) => men(r, 'sword') + men(r, 'ranger') + men(r, 'guard') + men(r, 'horse') > 30, take: (r) => better(r, 0.18, 'sword', 'ranger', 'guard', 'horse') },
+  { id: 'spears', name: 'A spear maker', text: 'Your spearmen fight much better', kind: 'spear', ok: (r) => men(r, 'spear') > 60, take: (r) => better(r, 0.16, 'spear') },
+  { id: 'drill', name: 'A sword master', text: 'Your whole army fights better, but Karasu gets 60 men', take: (r) => { better(r, 0.09, ...ORDER); wait(r); } },
+  { id: 'boards', name: 'A carpenter', text: 'Shields for your spearmen. They stop most arrows and bullets from the front', kind: 'spear', ok: (r) => men(r, 'spear') >= 60 && !r.marks.includes('boards'), take: (r) => { r.marks.push('boards'); } },
+  { id: 'actors', name: 'Travelling actors', text: 'They pretend to be your army and confuse Karasu. He forgets how you fight', ok: (r) => Object.keys(knows(r)).length > 0, take: (r) => { r.mind = {}; } },
+  { id: 'healer', name: 'A doctor', text: 'All your wounded soldiers recover', ok: (r) => wounded(r) > 24, take: (r) => { heal(r, 1); for (const s of r.army) s.men += Math.round(s.men / 20); } },
 ];
 export const offer = (id: string) => OFFERS.find((o) => o.id === id)!;
 function night(run: Run): void {
   const r = dice(run, 5); run.news = ''; sky(run);
-  if (run.step > 2 && run.marks.includes('kind') && !run.marks.includes('paid')) { run.marks.push('paid'); add(run, 'spear', 30); run.news = 'Thirty more from the village you helped. They remembered.'; }
+  if (run.step > 2 && run.marks.includes('kind') && !run.marks.includes('paid')) { run.marks.push('paid'); add(run, 'spear', 30); run.news = '30 more villagers have come from the village you saved.'; }
   run.offers = OFFERS.filter((o) => !o.ok || o.ok(run)).map((o) => [r(), o.id] as const).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, id]) => id);
   run.story = tale(run, r)?.id ?? null;
 }
