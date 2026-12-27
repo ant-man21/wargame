@@ -46,6 +46,8 @@ export type Shot = { x0: number; y0: number; h0: number; x1: number; y1: number;
 export type Fallen = { x: number; y: number; f: number; kind: Kind; side: Side; id: number; t: number };
 export type Event = { t: 'gun' | 'bow' | 'clash' | 'die' | 'rout' | 'charge' | 'skill' | 'splash' | 'land' | 'rally'; x: number; y: number; f: number; side: Side; kind?: Kind };
 export type Muster = { kind: Kind; x: number; y: number; men?: number; wave?: 1 | 2;
+  /** Men side by side, if not the usual. */
+  cols?: number;
   /** How good they are: 1 is trained men, less is a levy. */
   grade?: number };
 
@@ -83,7 +85,7 @@ export class Sim {
   }
   private muster(m: Muster, side: Side): void {
     const s = STATS[m.kind], n = m.men ?? s.men, f = side ? -Math.PI / 2 : Math.PI / 2;
-    const u: Unit = { id: this.units.length, kind: m.kind, side, men: [], total: n, x: m.x, y: m.y, f, cols: files(m.kind, n), tx: m.x, ty: m.y, order: 'hold', foe: null, path: [], then: null, turned: false, near: 99, cx: m.x, cy: m.y, r: 8, morale: s.morale * (m.grade ?? 1), state: 'ok', since: 0, rallied: false, contact: 0, lag: 0, calm: 9, on: 0, rest: 0, kills: 0, wave: m.wave ?? 1, grade: m.grade ?? 1, free: 0 };
+    const u: Unit = { id: this.units.length, kind: m.kind, side, men: [], total: n, x: m.x, y: m.y, f, cols: m.cols ?? files(m.kind, n), tx: m.x, ty: m.y, order: 'hold', foe: null, path: [], then: null, turned: false, near: 99, cx: m.x, cy: m.y, r: 8, morale: s.morale * (m.grade ?? 1), state: 'ok', since: 0, rallied: false, contact: 0, lag: 0, calm: 9, on: 0, rest: 0, kills: 0, wave: m.wave ?? 1, grade: m.grade ?? 1, free: 0 };
     for (let k = 0; k < n; k++) {
       const p = slot(u, s.gap, n, k);
       u.men.push({ id: this.ids++, u, x: p.x, y: p.y, px: p.x, py: p.y, sx: p.x, sy: p.y, vx: 0, vy: 0, f, hp: s.hp, slot: k, foe: null, think: this.rand() * 0.3, cd: this.rand() * s.every, load: this.rand() * 1.5, ammo: s.ammo ?? 0, run: 0, blow: 9, walk: this.rand() * 6, hurt: 9, dead: false });
@@ -101,6 +103,7 @@ export class Sim {
     if (u.state !== 'ok') return;
     const p = inField(s);
     if (this.deploy) p.y = Math.min(p.y, LINE);
+    if (u.kind === 'spear') u.on = 0;
     Object.assign(u, { order: 'move', foe: null, path: [], then: null, turned: false, tx: p.x, ty: p.y, x: u.cx, y: u.cy, f: s.f, cols: Math.max(1, Math.round(s.cols)) });
     this.dress(u);
   }
@@ -110,7 +113,7 @@ export class Sim {
     const way = path.map(inField);
     if (this.deploy) { for (const p of way) p.y = Math.min(p.y, LINE); then = null; }
     Object.assign(u, { order: 'move', foe: null, x: u.cx, y: u.cy, tx: way[0].x, ty: way[0].y, path: way.slice(1), then, turned: true });
-    if (u.kind === 'spear' && u.on && then) u.on = 0;
+    if (u.kind === 'spear') u.on = 0;
     this.wheel(u, Math.atan2(way[0].y - u.cy, way[0].x - u.cx));
   }
   private wheel(u: Unit, f: number): void { if (Math.abs(turn(u.f, f)) > 0.9) { u.f = f; this.dress(u); } }
@@ -139,7 +142,7 @@ export class Sim {
   skill(u: Unit): boolean {
     const s = STATS[u.kind].skill;
     if (u.state !== 'ok' || this.deploy) return false;
-    if (s.secs === 0) { u.on = u.on ? 0 : 1; if (u.on && u.order === 'attack') this.hold(u); this.say('skill', u.cx, u.cy, u); return true; }
+    if (s.secs === 0) { this.hold(u); u.on = 1; this.say('skill', u.cx, u.cy, u); return true; }
     if (u.rest > 0 || u.on > 0) return false;
     u.on = s.secs; u.rest = s.rest;
     this.say('skill', u.cx, u.cy, u);
@@ -191,6 +194,8 @@ export class Sim {
     if (!this.deploy) for (const v of this.units) if (v.side !== u.side && v.state !== 'gone' && v.men.length) u.near = Math.min(u.near, Math.hypot(v.cx - u.cx, v.cy - u.cy) - v.r - r);
     u.free = u.order === 'attack' && u.foe && this.apart(u, u.foe) > 3 ? Math.max(0, u.free - dt) : 0;
     u.r = r; u.lag = lag / n; u.contact = near / n; u.calm += dt; u.since += dt;
+    // spears that stand still make a wall by themselves when somebody comes
+    if (u.kind === 'spear' && u.state === 'ok' && u.order === 'hold' && u.near < 24 && !u.on) { u.on = 1; this.say('skill', u.cx, u.cy, u); }
     if (u.on > 0 && s.skill.secs) u.on = Math.max(0, u.on - dt);
     if (u.rest > 0) u.rest = Math.max(0, u.rest - dt);
     if (this.deploy) { this.march(u, s, dt * 1.6); this.rank(u, s.gap); return; }

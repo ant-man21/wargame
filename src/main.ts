@@ -15,7 +15,6 @@ import { Overlay, type Plan } from './overlay.ts';
 import { Record, called, names } from './record.ts';
 import { LINE, STEP, Sim, type Told, type Unit } from './sim.ts';
 import { listen } from './touch.ts';
-import { STATS } from './units.ts';
 import { type Pt, clamp, dist, lerp } from './util.ts';
 
 // Pixelify's 2 and 5 look alike when small, so its numbers come from Silkscreen
@@ -124,8 +123,7 @@ const hud = new Hud(camp, {
   pick: (u, on) => { if (u.state !== 'ok') return; if (on) hud.picked.add(u); else hud.picked.delete(u); note(`card ${on ? 'pick' : 'drop'} ${called(u)}`); changed(); },
   all: () => { for (const u of mine()) hud.picked.add(u); note('pick everyone'); changed(); }, none: () => none('deselect'),
   look: (u) => { if (u.men.length) goal = { x: u.cx, y: u.cy, span: Math.min(cam.span, 60) }; },
-  // a spear wall is on for all of them or off for all of them
-  skill: (k) => { const us = [...hud.picked].filter((u) => u.kind === k); if (STATS[k].skill.secs === 0) { const up = us.some((u) => !u.on); for (const u of us) if (!!u.on !== up) sim.skill(u); } else if (!us.map((u) => sim.skill(u)).some(Boolean)) { note(`skill not ready ${k}`); return; } note(`skill ${k} ${names(us)}`); hud.picked.clear(); changed(); },
+  skill: (k) => { const us = [...hud.picked].filter((u) => u.kind === k); if (!us.map((u) => sim.skill(u)).some(Boolean)) { note(`skill not ready ${k}`); return; } note(`skill ${k} ${names(us)}`); hud.picked.clear(); changed(); },
   stop: () => order([...hud.picked], 'halt', () => { for (const u of hud.picked) sim.hold(u); }), begin: () => { sim.deploy = false; hud.picked.clear(); undo = []; note('begin'); to('fight'); changed(); },
   watch: () => { did.watch = true; note('watch'); watch(true); changed(); },
   undo: () => { const last = undo.pop(); if (!last) return; for (const [u, was] of last.was) sim.untell(u, was); if (undo.length) undo[undo.length - 1].at = clock; note(`undo ${names(last.was.map(([u]) => u))}`); changed(); },

@@ -23,6 +23,6 @@ export const JAPAN: Campaign = {
   unit: { spear: 'Spears', sword: 'Samurai', bow: 'Archers', gun: 'Matchlocks', horse: 'Cavalry', general: 'General', giant: 'Oni' },
   skill: { spear: 'Spear wall', sword: 'Banzai', bow: 'Fire arrows', gun: 'Fast volley', horse: 'Charge', general: 'Rally', giant: 'Roar' },
   you: YOURS, match: MATCH, them: THEIRS,
-  words: { title: 'Hold the hill', story: 'They come in two waves and there are more of them. You have the high ground.', fair: 'Two equal armies, face to face. You have the high ground.', won: 'The hill is yours', lost: 'The hill is lost' },
+  words: { title: 'Hold the hill', story: 'They come in two waves and there are more of them. You have the high ground.', fair: 'Two equal armies, and you have the high ground. Spears that stand still make a wall.', won: 'The hill is yours', lost: 'The hill is lost' },
 };
 export const LOOKS: Record<LookId, string> = { print: 'Woodblock', pixel: 'Pixel', yokai: 'Yokai', diorama: 'Miniature' };

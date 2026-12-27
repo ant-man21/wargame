@@ -2,15 +2,15 @@
 
 A war game for your phone. You command 500 to 1,000 soldiers with your fingers, against more of them. Feudal Japan for now, drawn like a woodblock print.
 
-**This version is one test battle, Hold the hill.** Fight an army your own size, or a bigger one that comes in two waves. You have the high ground.
+**This version is one test battle, Hold the hill.** You have one big block of spears, two units of samurai, two of archers and one of cavalry. Fight an army your own size, or a bigger one that comes in two waves. You have the high ground.
 
 ![Orders from above, and watching from the field](docs/battle.jpg)
 
 ## How to play
-- **Orders** is the view from above. It all works with one finger. Tap a unit, or slide along the cards for several, then **draw a line**: they form up on it. Spears, samurai and guns take the front, horses the ends, archers and the general stand behind.
+- **Orders** is the view from above. It all works with one finger. Tap a unit, or slide along the cards for several, then **draw a line**: they form up on it. Spears, samurai and guns take the front, horses the ends, archers stand behind.
 - **Tap a unit, then tap** the ground to send it there, or an enemy to attack. Or **pull its flag** along the way it should go, and end on an enemy to attack.
 - An order lets go of the men. **Undo** takes it back, **Deselect** lets go without an order, and sliding back down to the buttons cancels a line.
-- Each kind of unit has one skill, on the button above the cards.
+- Spears that stand still make a wall by themselves when the enemy comes. Every other kind of unit has one skill, on the button above the cards.
 - Time slows while somebody is picked, and more while you draw. You can give orders while paused.
 - **Watch** takes you down to the fighting. Tap one of your units, or Orders, to go back up.
 - With nobody picked, one finger moves the map and a double tap zooms. Two fingers do both at any time.

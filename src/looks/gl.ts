@@ -351,11 +351,6 @@ export class GLLook implements Look {
 
     g.viewport(0, 0, this.canvas.width, this.canvas.height); g.clearColor(0, 0, 0, 1); g.clearStencil(0); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT | g.STENCIL_BUFFER_BIT);
     g.disable(g.BLEND); g.disable(g.CULL_FACE); g.enable(g.DEPTH_TEST); g.depthMask(true);
-    // ---- sky
-    this.common(this.sky, time); const S = this.sky.u, asp = this.w / this.h;
-    g.uniform3fv(S('uSkyA'), rgb(s.sky[0])); g.uniform3fv(S('uSkyB'), rgb(s.sky[1])); g.uniform4f(S('uHor'), this.hor, Math.max(0.25, 1 - this.hor), 0, 0); g.uniform1f(S('uAsp'), asp);
-    g.uniform2f(S('uDisc'), 0.55, Math.min(0.72, this.hor + (s.ink ? 0.24 : 0.34))); g.uniform1f(S('uDiscR'), s.ink ? 0.13 : 0.07); g.uniform3fv(S('uDiscCol'), rgb(s.ink ? '#d8432e' : s.night ? '#f4f0d8' : '#fff4cf'));
-    g.depthMask(false); g.bindVertexArray(this.skyVao); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.depthMask(true);
     // ---- ground
     this.common(this.land, time); g.uniform3fv(this.land.u('uG'), s.ground.flatMap(rgb)); g.uniform1f(this.land.u('uTilt'), cam.tilt); g.bindVertexArray(this.landVao); g.drawElements(g.TRIANGLES, this.landN, g.UNSIGNED_INT, 0);
 
@@ -380,6 +375,11 @@ export class GLLook implements Look {
     if (s.ink) { g.uniform1i(M('uPass'), 1); g.uniform1f(M('uHull'), clamp(px * 0.6, 0.016, 0.085)); g.enable(g.CULL_FACE); g.cullFace(g.FRONT); g.frontFace(g.CW); each(false); g.disable(g.CULL_FACE); g.uniform1f(M('uHull'), 0); }
     g.uniform1i(M('uPass'), 0); each(false);
 
+    // ---- sky, after everything solid: only what shows of it is worked out, and from above that's none
+    this.common(this.sky, time); const S = this.sky.u, asp = this.w / this.h;
+    g.uniform3fv(S('uSkyA'), rgb(s.sky[0])); g.uniform3fv(S('uSkyB'), rgb(s.sky[1])); g.uniform4f(S('uHor'), this.hor, Math.max(0.25, 1 - this.hor), 0, 0); g.uniform1f(S('uAsp'), asp);
+    g.uniform2f(S('uDisc'), 0.55, Math.min(0.72, this.hor + (s.ink ? 0.24 : 0.34))); g.uniform1f(S('uDiscR'), s.ink ? 0.13 : 0.07); g.uniform3fv(S('uDiscCol'), rgb(s.ink ? '#d8432e' : s.night ? '#f4f0d8' : '#fff4cf'));
+    g.depthMask(false); g.bindVertexArray(this.skyVao); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.depthMask(true);
     // ---- arrows in the air
     const a: number[] = [];
     for (const q of sim.shots) { const k = q.t / q.T, up = 4 * k * (1 - k) * q.T * q.T * 2.6, vx = (q.x1 - q.x0) / q.T, vy = (q.y1 - q.y0) / q.T, vh = (q.h1 - q.h0) / q.T + 4 * (1 - 2 * k) * q.T * 2.6, l = Math.hypot(vx, vy, vh) || 1; a.push(q.x0 + (q.x1 - q.x0) * k, q.y0 + (q.y1 - q.y0) * k, q.h0 + (q.h1 - q.h0) * k + up, vx / l, vy / l, vh / l, q.fire ? 1 : 0); }

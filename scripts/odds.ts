@@ -1,11 +1,11 @@
 // Plays the battle with different kinds of player and says who wins. No drawing.
-//   npm run odds                 all of them        node scripts/odds.ts 12 plan 2 0 even   (twelve battles, twice the men, from seed 0, a fair fight)
+//   npm run odds                 all of them        node scripts/odds.ts 12 plan 2 0 even   (twelve battles, twice the men, from seed 0, a fair fight; `nine` for the first army)
 import { Sim, type Unit } from '../src/sim.ts';
 import { Captain } from '../src/captain.ts';
-import { MATCH, THEIRS, YOURS, heads, swell } from '../src/armies.ts';
+import { MATCH, NINE, THEIRS, YOURS, heads, swell } from '../src/armies.ts';
 import { shoots } from '../src/units.ts';
 
-const n = +(process.argv[2] ?? 12), only = process.argv[3] ?? '', size = +(process.argv[4] ?? 1), from = +(process.argv[5] ?? 0), FOES = process.argv[6] === 'even' ? MATCH : THEIRS;
+const n = +(process.argv[2] ?? 12), only = process.argv[3] ?? '', size = +(process.argv[4] ?? 1), from = +(process.argv[5] ?? 0), FOES = process.argv.includes('even') ? MATCH : THEIRS, MINE = process.argv.includes('nine') ? NINE : YOURS;
 const d = (a: Unit, b: Unit) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
 const near = (u: Unit, foes: Unit[]) => foes.reduce((b, f) => (d(u, f) < d(u, b) ? f : b));
 
@@ -32,6 +32,14 @@ const players: Record<string, Play> = {
     if (volley) { s.skill(volley); return; }
     const ready = mine.find((u) => (u.kind === 'sword' || u.kind === 'horse') && u.near < 14 && !u.rest); if (ready) s.skill(ready);
   },
+  // how the owner fought their first five battles: whoever is near an enemy attacks it, spears too, and nobody stands
+  'owner so far': (s, mine, foes) => {
+    if (s.time < thumb) return; thumb = s.time + 2.4;
+    const ready = mine.find((u) => (u.kind === 'sword' || u.kind === 'horse') && u.contact > 0.1 && !u.rest && s.rand() < 0.4); if (ready) { s.skill(ready); return; }
+    const free = mine.filter((u) => u.kind !== 'general' && u.near < 34 && (!u.foe || u.foe.state !== 'ok')).sort((a, b) => a.near - b.near)[0]; if (free) s.attack(free, near(free, foes));
+  },
+  // the same, but the spears stay where they are
+  'owner, spears stand': (s, mine, foes) => players['owner so far'](s, mine.filter((u) => u.kind !== 'spear'), foes),
   // holds the hill behind the spears, plugs gaps with the swords, and takes them from behind with the horses
   plan: (s, mine, foes) => {
     shooters(s, mine, foes); wall(s, mine, foes);
@@ -47,12 +55,12 @@ const players: Record<string, Play> = {
     }
   },
 };
-console.log(`${heads(swell(YOURS, size))} against ${heads(swell(FOES, size))}`);
+console.log(`${heads(swell(MINE, size))} against ${heads(swell(FOES, size))}`);
 for (const [name, play] of Object.entries(players)) {
   if (!name.startsWith(only)) continue;
   let won = 0, secs = 0, left = 0, foesLeft = 0, long = 0, spent = 0, steps = 0;
   for (let i = from; i < from + n; i++) {
-    const s = new Sim(swell(YOURS, size), swell(FOES, size), i + 1), c = new Captain(s, 1);
+    const s = new Sim(swell(MINE, size), swell(FOES, size), i + 1), c = new Captain(s, 1);
     s.deploy = false; thumb = 6;
     let t = 0;
     while (s.winner === null && s.time < 480) {

@@ -24,7 +24,7 @@ export type Stat = {
 };
 
 export const STATS: Record<Kind, Stat> = {
-  // spear wall: slow, but nothing gets through the front
+  // spear wall: stand where they are, and nothing gets through the front. They do it by themselves when told to stay
   spear: { men: 72, gap: 1.5, speed: 4.4, hp: 100, atk: 44, def: 54, dmg: 27, reach: 3.1, every: 1.9, charge: 0.3, morale: 70, r: 0.5, skill: { secs: 0, rest: 0 } },
   // a wild charge: faster, harder, and they won't run while it lasts
   sword: { men: 72, gap: 1.5, speed: 5, hp: 115, atk: 62, def: 44, dmg: 33, reach: 1.8, every: 1.5, charge: 0.7, morale: 84, r: 0.5, skill: { secs: 12, rest: 40 } },

@@ -59,7 +59,8 @@ export class Hud {
     // nobody picked: no button here can upset an order
     if (!this.picked.size) { if (undo) out.push(button('undo', 'Undo', () => this.on.undo(), 'Take back the last order')); if (deploy) out.push(button('all', 'Pick everyone', () => this.on.all())); out.push(deploy ? button('go', 'Begin', () => this.on.begin()) : button('eye', 'Watch', () => this.on.watch(), 'Watch from the field')); }
     else {
-      if (!deploy) for (const k of kinds) { const b = button(many ? 'act small' : 'act', '', () => this.on.skill(k), this.camp.skill[k]), pic = document.createElement('canvas'), fill = make('i'); this.icon(pic, k, FACE[this.id].paper); b.append(fill, pic); if (!many) b.append(make('span', '', this.camp.skill[k])); out.push(b); this.acts.push({ k, b, fill }); }
+      // spears make their wall by themselves when they stand, so they need no button for it
+      if (!deploy) for (const k of kinds) if (STATS[k].skill.secs) { const b = button(many ? 'act small' : 'act', '', () => this.on.skill(k), this.camp.skill[k]), pic = document.createElement('canvas'), fill = make('i'); this.icon(pic, k, FACE[this.id].paper); b.append(fill, pic); if (!many) b.append(make('span', '', this.camp.skill[k])); out.push(b); this.acts.push({ k, b, fill }); }
       if (deploy) out.push(button('go', 'Begin', () => this.on.begin()), drop());
       else out.push(button('stop', 'Halt', () => this.on.stop(), 'Halt here'), drop());
     }
