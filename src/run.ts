@@ -186,11 +186,11 @@ export function parties(run: Run): Party[] {
 }
 /** The road through the woods, with his whole army on its way and your two units among the trees. */
 export function raid(run: Run, p: Party): Sim {
-  const b = next(run); place(b.id, run.seed * 10 + run.step, run.step); const list = column(theirs(run)); place('march', run.seed * 10 + run.step + 5, run.step); land.sky = run.sky;
+  const b = next(run); place(b.id, run.seed * 10 + run.step, run.step); const all = theirs(run), list = column(all); place('march', run.seed * 10 + run.step + 5, run.step); land.sky = run.sky;
   const woods = [...land.woods].sort((a, c) => Math.abs(a.y + 8) - Math.abs(c.y + 8)), a = woods[0] ?? { x: -30, y: -10 }, c = woods.slice(1).find((w) => w.x * a.x > 0) ?? woods[1] ?? { x: a.x, y: a.y + 24 }, n = p.men / 2;
   const mine = p.kinds.map((kind, i): Muster => { const w = i ? c : a; return { kind, men: n, x: w.x, y: w.y, f: w.x < 0 ? 0 : Math.PI, cols: kind === 'horse' ? 6 : 9, grade: run.grade[kind] ?? 1, quiver: run.quiver, pace: LIGHT[kind] ?? 1 }; });
   mine.forEach((m) => { m.haste = HASTE; });
-  return new Sim(mine, list, run.seed + run.step * 13, { kind: 'raid', secs: DUSK });
+  return new Sim(mine, list, run.seed + run.step * 13, { kind: 'raid', secs: DUSK, all: all.reduce((k, m) => k + m.men!, 0) });
 }
 /** They pick their moment: arrows come faster than in a battle. And of those who ran for their lives, so many never turn up again. */
 const HASTE = 1.35, STRAYS = 1 / 3;

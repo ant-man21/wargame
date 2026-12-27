@@ -89,8 +89,8 @@ export type Muster = { kind: Kind; x: number; y: number; men?: number; wave?: 1 
 export type Goal = { kind: 'rout' } | { kind: 'hold'; secs: number } | { kind: 'take'; x: number; y: number; r: number; secs: number }
   /** Last `secs`, and don't let them have the place to themselves for `lose`. Or get their general. */
   | { kind: 'keep'; x: number; y: number; r: number; secs: number; lose: number } | { kind: 'head' }
-  /** Do what harm you can in so long, and get away. */
-  | { kind: 'raid'; secs: number };
+  /** Do what harm you can in so long, and get away. `all`: how many of them will be at the battle if you do none. */
+  | { kind: 'raid'; secs: number; all: number };
 
 /** Seconds in one step of the battle. */
 export const STEP = 1 / 30;

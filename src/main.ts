@@ -141,9 +141,9 @@ function ready(): void { intro = 0; $('#title').hidden = true; watch(false); tel
 const row = (list: [string, string][]) => $('#told').replaceChildren(...list.map(([a, b]) => { const p = document.createElement('p'), s = document.createElement('b'); p.textContent = a; s.textContent = b; p.append(s); return p; }));
 /** Back from the road: who fell, and what's left of what you'll meet. */
 function returned(): void {
-  shown = true; const got = raided(run!, sim), down = got.cut.reduce((a, n) => a + n, 0), sent = sim.units.reduce((n, u) => n + (u.side ? 0 : u.total), 0), left = field(run!); keep();
-  $('#end h2').textContent = !down ? 'They got by' : down > got.lost * 2 ? (got.lost < 6 ? 'Gone before they knew' : 'A good evening\u2019s work') : down > got.lost ? 'It cost them more than you' : 'That went badly'; $('#end').dataset.won = String(down > got.lost);
-  $('#end .why').hidden = true; row([['Missing from his army', String(down)], ['You lost', `${got.lost} of ${sent}`], [`Waiting for you now`, `${left.count(1) + left.later.reduce((n, m) => n + (m.men ?? 0), 0)} men`]]);
+  shown = true; const got = raided(run!, sim), down = got.cut.reduce((a, n) => a + n, 0), sent = sim.units.reduce((n, u) => n + (u.side ? 0 : u.total), 0); keep(); $('#shout').hidden = true;
+  $('#end h2').textContent = !down ? 'They got by' : down > got.lost * 2 ? (got.lost < 6 ? 'Gone like ghosts' : 'A good evening\u2019s work') : down > got.lost ? 'It cost them more than you' : 'That went badly'; $('#end').dataset.won = String(down > got.lost);
+  $('#end .why').hidden = true; row([['Missing from his army', String(down)], ['You lost', `${got.lost} of ${sent}`], [`Waiting for you now`, `${(sim.goal as { all: number }).all - down} men`]]);
   $('#again').textContent = 'Back to the road'; $('#change').hidden = true; $('#end').hidden = false; kept();
 }
 function finish(): void {
