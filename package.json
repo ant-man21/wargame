@@ -1,0 +1,19 @@
+{
+  "name": "wargame",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "odds": "node scripts/odds.ts",
+    "test:smoke": "node scripts/smoke.cjs"
+  },
+  "devDependencies": {
+    "@fontsource/pixelify-sans": "^6.0.0",
+    "@fontsource/zen-antique": "^6.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

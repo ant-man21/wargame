@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>War game vibes</title>
+    <meta name="claude:search" content="Art test for a phone war game set in feudal Japan. One battle with several hundred soldiers plays itself and can be switched between four looks: a woodblock print, a miniature 3D diorama, pixel art, and a haunted night with oni and skeleton troops. Drag to look around, pinch or tap to go in close. Not a game you can play yet." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#2f5f8f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <style>
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #1c1a24; }
+      body { --font: Antique, Georgia, serif; --panel: #f7ecd0; --ink: #2b2433; --line: #2b2433; --on: #cf4630; --onink: #fff6e4; --bar: #2f5d8c; --them: #cf4630; --r: 2px; --b: 1.5px; font: 17px/1.2 var(--font); color: var(--ink); }
+      body[data-look=diorama] { --font: Antique, Georgia, serif; --panel: rgba(30, 24, 30, .88); --ink: #fbe9c4; --line: #c79a4a; --on: #b32a22; --onink: #fff4dc; --bar: #5b93ea; --them: #e0564a; --r: 6px; --b: 1px; }
+      body[data-look=pixel] { --font: Pixelify, ui-monospace, monospace; --panel: #2a4aa4; --ink: #fff3dc; --line: #1d1830; --on: #ffd24a; --onink: #1d1830; --bar: #8ff06a; --them: #ff7a5c; --r: 0px; --b: 3px; }
+      body[data-look=yokai] { --font: Antique, Georgia, serif; --panel: rgba(12, 18, 52, .88); --ink: #dff3ff; --line: #6fb8e0; --on: #7a3fb8; --onink: #ffffff; --bar: #7fe8ff; --them: #b58cff; --r: 6px; --b: 1px; }
+      #scene, #over { position: fixed; inset: 0; width: 100%; height: 100%; }
+      #scene canvas { display: block; width: 100%; height: 100%; }
+      #over { touch-action: none; }
+      #looks { position: fixed; z-index: 2; top: calc(10px + env(safe-area-inset-top, 0px)); left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 1.25fr 1.2fr .8fr .8fr; max-width: 520px; margin: auto; font-size: 16px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
+      button { font: inherit; color: inherit; background: none; border: 0; min-height: 46px; padding: 0 2px; cursor: pointer; }
+      #looks button[aria-pressed=true] { background: var(--on); color: var(--onink); }
+      button:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
+      #foot { position: fixed; z-index: 2; left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: auto; pointer-events: none; }
+      #zoom { pointer-events: auto; display: block; margin: 0 0 8px auto; padding: 0 18px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
+      #odds { display: grid; grid-template-columns: 1fr auto; padding: 5px 9px 7px; gap: 4px; background: var(--panel); border: var(--b) solid var(--line); border-bottom: 0; border-radius: var(--r) var(--r) 0 0; font-size: 16px; }
+      #odds div { grid-column: 1 / -1; height: 7px; background: var(--them); } #odds i { display: block; height: 100%; background: var(--bar); }
+      #cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--panel); border: var(--b) solid var(--line); border-radius: 0 0 var(--r) var(--r); }
+      #cards > div { position: relative; display: grid; justify-items: center; padding: 6px 0 9px; border-left: var(--b) solid var(--line); }
+      #cards > div:first-child { border-left: 0; } #cards canvas { width: 28px; height: 28px; } #cards b { font-weight: 400; font-size: 16px; }
+      #cards i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--bar); } #cards .lost { opacity: .4; }
+      body[data-look=pixel] #cards canvas { image-rendering: pixelated; }
+      #sorry { position: fixed; inset: 40% 24px auto; text-align: center; color: #fff; }
+      @media (max-height: 480px) { #zoom { position: fixed; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); margin: 0; } #foot { max-width: 420px; margin: 0; } }
+    </style>
+  </head>
+  <body data-look="print">
+    <div id="scene"></div>
+    <canvas id="over" role="img" aria-label="A battle between two samurai armies that plays itself"></canvas>
+    <nav id="looks" aria-label="Look"><button data-id="print">Woodblock</button><button data-id="diorama">Miniature</button><button data-id="pixel">Pixel</button><button data-id="yokai">Yokai</button></nav>
+    <p id="sorry" hidden>This look needs 3D graphics, which this browser has switched off. Pixel still works.</p>
+    <div id="foot"><button id="zoom">Up close</button><div id="odds"><span id="you"></span><span id="them"></span><div><i></i></div></div><div id="cards"></div></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,47 @@
+// Smoke, dust, sparks and petals: made from what happens in the battle, drawn by each look its own way.
+import type { Sim } from '../sim.ts';
+import { height, streamY } from '../land.ts';
+
+export type Puff = { kind: 'smoke' | 'dust' | 'flash' | 'spark' | 'splash' | 'petal' | 'wisp' | 'ember'; x: number; y: number; h: number; vx: number; vy: number; vh: number; size: number; grow: number; t: number; T: number; seed: number };
+
+export class Fx {
+  puffs: Puff[] = [];
+  /** What drifts through the air. */
+  air: 'petal' | 'wisp';
+  constructor(air: 'petal' | 'wisp') { this.air = air; }
+  private add(kind: Puff['kind'], x: number, y: number, h: number, vx: number, vy: number, vh: number, size: number, grow: number, T: number): void {
+    if (this.puffs.length < 700) this.puffs.push({ kind, x, y, h, vx, vy, vh, size, grow, t: 0, T, seed: Math.random() });
+  }
+  update(sim: Sim, dt: number): void {
+    const r = (n: number) => (Math.random() - 0.5) * n;
+    for (const e of sim.events) {
+      const h = height(e.x, e.y);
+      if (e.t === 'gun') {
+        const c = Math.cos(e.f), s = Math.sin(e.f);
+        this.add('flash', e.x + c * 2.6, e.y + s * 2.6, h + 2, 0, 0, 0, 1.5, 0, 0.09);
+        for (let i = 0; i < 3; i++) if (Math.random() < 0.62) this.add('smoke', e.x + c * (2.8 + i), e.y + s * (2.8 + i), h + 2, c * (3 - i) + r(1), s * (3 - i) + r(1), 0.4 + Math.random() * 0.5, 0.8 + i * 0.25, 0.9, 2.4 + Math.random() * 2.2);
+      } else if (e.t === 'charge') for (let i = 0; i < 3; i++) this.add('dust', e.x + r(2), e.y + r(2), h + 0.4, r(4), r(4), 1, 0.8, 1.6, 0.9);
+      else if (e.t === 'clash' && Math.random() < 0.4) this.add('spark', e.x, e.y, h + 2, r(4), r(4), 3, 0.35, 0, 0.18);
+      else if (e.t === 'splash') this.add('splash', e.x, e.y, h + 0.5, r(2), r(2), 2.5, 0.5, 0.8, 0.4);
+    }
+    for (const u of sim.units) if (u.state !== 'gone') for (const m of u.men) {
+      const v = Math.hypot(m.vx, m.vy);
+      if (v > 7 && Math.random() < dt * 3) this.add('dust', m.x - m.vx * 0.12, m.y - m.vy * 0.12, height(m.x, m.y) + 0.3, r(1), r(1), 0.6, 0.6, 1.5, 0.9);
+    }
+    for (const a of sim.shots) if (a.fire && Math.random() < dt * 14) { const k = a.t / a.T; this.add('ember', a.x0 + (a.x1 - a.x0) * k, a.y0 + (a.y1 - a.y0) * k, a.h0 + (a.h1 - a.h0) * k + 4 * k * (1 - k) * a.T * a.T * 2.6, 0, 0, 0.5, 0.45, -0.4, 0.4); }
+    if (Math.random() < dt * (this.air === 'petal' ? 9 : 4)) {
+      if (this.air === 'petal') this.add('petal', -55 + Math.random() * 100, -70 + Math.random() * 140, 14, 3.5 + r(2), r(2), -1.3, 0.34, 0, 9);
+      else { const x = r(110), y = Math.random() < 0.5 ? streamY(x) + r(14) : 20 + Math.random() * 70; this.add('wisp', x, y, height(x, y) + 1.5, r(1.4), r(1.4), 0.35, 0.8, 0, 6); }
+    }
+    let n = 0;
+    for (const p of this.puffs) {
+      if ((p.t += dt) >= p.T) continue;
+      const drag = p.kind === 'smoke' || p.kind === 'dust' ? Math.exp(-1.6 * dt) : 1;
+      p.vx *= drag; p.vy *= drag;
+      p.x += (p.vx + (p.kind === 'smoke' ? 0.9 : 0)) * dt; p.y += p.vy * dt; p.h += p.vh * dt; p.size = Math.max(0.05, p.size + p.grow * dt * (p.kind === 'smoke' ? Math.max(0.25, 1 - p.t / 2) : 1));
+      if (p.kind === 'spark' || p.kind === 'splash') p.vh -= 12 * dt;
+      this.puffs[n++] = p;
+    }
+    this.puffs.length = n;
+  }
+}
