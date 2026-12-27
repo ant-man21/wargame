@@ -1,4 +1,5 @@
 // Small round figures built from simple shapes. x is right, y up, z forward; metres.
+import { type PropKind, deck, span } from '../land.ts';
 import type { Kind } from '../units.ts';
 
 type V = [number, number, number];
@@ -166,21 +167,53 @@ export function soldier(k: Kind, cast: Cast, low = false): Mesh {
   return m;
 }
 
-export type PropMesh = 'pine' | 'sakura' | 'rock' | 'torii' | 'house' | 'flag' | 'stake' | 'lantern' | 'castle' | 'fuji';
-export function thing(k: PropMesh): Mesh {
+/** The river a bridge is built for: half its width. */
+const RIVER = 6.4;
+const STONE = '#8f8a80', TILE = '#3c4356', PLASTER = '#f4efe2', SNOW = '#f7f8f6';
+const made = new Map<PropKind, Mesh>();
+export function thing(k: PropKind): Mesh { let m = made.get(k); if (!m) made.set(k, (m = build(k))); return m; }
+function build(k: PropKind): Mesh {
   const m = new Mesh();
-  if (k === 'pine') {
+  const roof = (y: number, w: number, d: number, up = 1.7, col = TILE) => m.pillar(body, col, 0, 0, y - 0.25, y + 0.1, [w * 0.74, d * 0.78], [w * 0.72, d * 0.76], 4, Math.PI / 4).pillar(body, col, 0, 0, y + 0.1, y + up, [w * 0.72, d * 0.76], [w * 0.48, d * 0.1], 4, Math.PI / 4).box(body, col, [0, y + up + 0.12, 0], [w * 0.74, 0.34, 0.5]);
+  if (k === 'bridge') { // red and arched, like every bridge worth printing
+    const L = span(RIVER), n = 13, at = (i: number) => -L + (2 * L * i) / n, y = (z: number) => deck(Math.abs(z), RIVER);
+    for (let i = 0; i < n; i++) { const z = (at(i) + at(i + 1)) / 2; m.box(body, i % 2 ? '#c99a62' : '#bd8c55', [0, y(z) - 0.22, z], [10.4, 0.42, (2 * L) / n + 0.06]); }
+    for (const s of [-1, 1]) { for (let i = 0; i < n; i++) m.limb(body, '#d8402c', [5.1 * s, y(at(i)) + 1.15, at(i)], [5.1 * s, y(at(i + 1)) + 1.15, at(i + 1)], 0.15, 0.15, 5).limb(body, '#d8402c', [5.1 * s, y(at(i)) + 0.6, at(i)], [5.1 * s, y(at(i + 1)) + 0.6, at(i + 1)], 0.08, 0.08, 4); for (let i = 0; i <= n; i += 2) m.pillar(body, i === 0 || i === n - 1 ? LACQ : '#d8402c', 5.1 * s, Math.min(L, at(i)), y(at(i)) - 0.3, y(at(i)) + 1.5, 0.2, 0.2, 6).ball(body, GOLD, [5.1 * s, y(at(i)) + 1.62, Math.min(L, at(i))], 0.2, 6, 4); for (const z of [-3.6, 0, 3.6]) m.pillar(body, '#8f3d2a', 3.6 * s, z, -2.4, y(z) - 0.3, 0.34, 0.3, 7); }
+  } else if (k === 'paddy') { // mud banks round still water, rice in rows
+    m.box(body, '#a98f5e', [0, 0.12, 0], [16, 0.5, 12.5]).box(body, '#7fb0b8', [0, 0.3, 0], [15, 0.2, 11.5]);
+    for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) m.pillar(leaf, (i + j) % 3 ? '#7fae4a' : '#96c258', -6.6 + i * 1.65, -4.7 + j * 1.88, 0.3, 1.05, 0.34, 0.05, 4);
+  } else if (k === 'wall') m.box(body, STONE, [0, 0.6, 0], [4.04, 2.6, 3], 1).box(body, '#a29d92', [0.9, 1, 0], [1.3, 0.8, 3.06]).box(body, '#7d796f', [-1.1, 0.3, 0], [1.5, 0.7, 3.06]).box(body, PLASTER, [0, 3.1, 0], [4.04, 2.6, 1.7]).box(body, LACQ, [0, 3.2, 0], [0.5, 0.7, 1.76]).box(body, TILE, [0, 4.5, 0], [4.04, 0.4, 3]).box(body, TILE, [0, 4.85, 0], [4.04, 0.4, 1.9]).box(body, '#5a6278', [0, 5.15, 0], [4.04, 0.3, 0.7]);
+  else if (k === 'gate') {
+    for (const s of [-1, 1]) m.box(body, STONE, [6.2 * s, 1.6, 0], [3.6, 4.6, 4.6], 0.9).box(body, WOOD, [4.7 * s, 2.7, 0], [0.7, 5.4, 1.4]);
+    m.box(body, WOOD, [0, 5.5, 0], [15, 0.7, 3.6]).box(body, PLASTER, [0, 7.3, 0], [13.6, 3, 3.4]).box(body, LACQ, [0, 7.4, 0], [11.6, 0.9, 3.5]); for (const x of [-4.4, -1.5, 1.5, 4.4]) m.box(body, WOOD, [x, 7.3, 0], [0.5, 3, 3.6]);
+    roof(9, 17, 6, 2.4); for (const s of [-1, 1]) m.limb(body, GOLD, [3.9 * s, 11.5, 0], [4.5 * s, 12.6, 0], 0.3, 0.05, 5);
+  } else if (k === 'door') { for (const s of [-1, 1]) { m.box(body, '#7a4c2c', [2.2 * s, 2.5, 0], [4.3, 5.2, 0.5]); for (const y of [0.9, 2.5, 4.1]) m.box(body, LACQ, [2.2 * s, y, 0], [4.36, 0.34, 0.62]); m.ball(body, GOLD, [0.6 * s, 2.5, 0.3], 0.2, 6, 4).ball(body, GOLD, [0.6 * s, 2.5, -0.3], 0.2, 6, 4); } }
+  else if (k === 'tower') { m.pillar(body, STONE, 0, 0, -2, 4, [6.4, 6], [4.9, 4.6], 4, Math.PI / 4).box(body, PLASTER, [0, 5.7, 0], [6.6, 3.4, 6]).box(body, LACQ, [0, 6.2, 0], [5, 0.8, 6.1]).box(body, LACQ, [0, 6.2, 0], [6.7, 0.8, 4.4]); roof(7.6, 8.6, 7.8, 1.3); m.box(body, PLASTER, [0, 9.9, 0], [4.2, 2, 3.8]); roof(11, 6, 5.4, 1.6); }
+  else if (k === 'tent') { m.pillar(body, WHITE, 0, 0, 0, 1.5, [2.9, 3.5], [2.45, 3], 4, Math.PI / 4).pillar(body, CLAN, 0, 0, 1.5, 2, [2.5, 3.05], [1.9, 2.5], 4, Math.PI / 4).pillar(body, WHITE, 0, 0, 2, 3.3, [1.9, 2.5], [0.1, 1.6], 4, Math.PI / 4).pillar(body, '#4a3a30', 0, 2.28, 0, 1.7, [0.75, 0.3], [0.1, 0.1], 4, Math.PI / 4).limb(body, WOOD, [0, 2.8, 1.2], [0, 3.9, 1.35], 0.08, 0.06, 5).limb(body, WOOD, [0, 2.8, -1.2], [0, 3.9, -1.35], 0.08, 0.06, 5); }
+  else if (k === 'maku') { // the striped curtain round a general's camp
+    for (let i = 0; i < 8; i++) { const x = -4.4 + i * 1.26, z = 0.16 * Math.sin(i * 1.9); m.box(body, i % 2 ? CLAN : WHITE, [x, 1.45, z], [1.28, 2.3, 0.08]); if (i % 2 === 0 && i) m.ball(body, CLAN, [x, 1.6, z], [0.4, 0.4, 0.1], 8, 4); }
+    for (const x of [-5.1, 0, 5.1]) m.limb(body, LACQ, [x, -0.2, 0], [x, 3.1, 0], 0.09, 0.07, 5).ball(body, GOLD, [x, 3.15, 0], 0.13, 6, 4); m.limb(body, LACQ, [-5.1, 2.68, 0], [5.1, 2.68, 0], 0.05, 0.05, 4);
+  } else if (k === 'fire') { for (let i = 0; i < 9; i++) { const a = i * 0.7; m.ball(body, i % 2 ? '#8d8f98' : '#74767f', [Math.cos(a) * 1.05, 0.12, Math.sin(a) * 1.05], [0.28, 0.2, 0.24], 6, 4); } for (const a of [0.2, 1.3, 2.4]) m.limb(body, '#5a3a26', [Math.cos(a) * 0.8, 0.12, Math.sin(a) * 0.8], [-Math.cos(a) * 0.62, 0.3, -Math.sin(a) * 0.62], 0.13, 0.11, 6); for (const [x, z, h, r, c] of [[0, 0, 1.75, 0.5, '#e8622a'], [0.24, 0.1, 1.25, 0.34, '#f08a30'], [-0.24, -0.06, 1.35, 0.34, '#f08a30'], [0.02, 0.2, 1, 0.3, '#ffd35a']] as const) m.pillar(leaf, `glow:${c}`, x, z, 0.2, 0.55, r * 0.7, r, 6).pillar(leaf, `glow:${c}`, x, z, 0.55, h, r, 0.02, 6); }
+  else if (k === 'rack') { for (const s of [-1, 1]) m.limb(body, WOOD, [1.5 * s, 0, -0.35], [1.5 * s, 1.9, 0], 0.08, 0.07, 5).limb(body, WOOD, [1.5 * s, 0, 0.35], [1.5 * s, 1.9, 0], 0.08, 0.07, 5); m.limb(body, WOOD, [-1.7, 1.75, 0], [1.7, 1.75, 0], 0.07, 0.07, 5); for (let i = 0; i < 6; i++) { const x = -1.25 + i * 0.5; m.limb(body, '#a8703e', [x, 0.05, 0.5], [x + 0.06, 4, -0.55], 0.04, 0.035, 5).limb(body, STEEL, [x + 0.06, 4, -0.55], [x + 0.07, 4.6, -0.72], 0.08, 0.01, 4); } }
+  else if (k === 'barrel') m.pillar(body, '#c9985a', 0, 0, 0, 0.5, 0.36, 0.45, 9).pillar(body, '#c9985a', 0, 0, 0.5, 1, 0.45, 0.37, 9).pillar(body, LACQ, 0, 0, 0.2, 0.3, 0.42, 0.43, 9).pillar(body, LACQ, 0, 0, 0.7, 0.8, 0.44, 0.43, 9);
+  else if (k === 'steed') horse(m, '#8a5a36', '#33241f', LACQ);
+  else if (k === 'ridge') { m.pillar(leaf, '#8aa090', 0, 0, -45, -15, [98, 64], [58, 38], 11, 0.3).pillar(leaf, '#96ab98', 0, 0, -15, 0, [58, 38], [17, 12], 9, 0.7); }
+  else if (k === 'snowpine') {
+    m.limb(body, '#6a4a3c', [0, -0.5, 0], [0.3, 2.6, 0.1], 0.36, 0.24, 6).limb(body, '#6a4a3c', [0.3, 2.6, 0.1], [-0.1, 5.2, -0.1], 0.24, 0.12, 6);
+    for (const [x, y, z, r, c] of [[1.7, 3.3, 0.5, 1.35, '#4f7f72'], [-1.6, 4, -0.4, 1.5, '#578a7a'], [0.3, 5, 0.3, 1.5, '#4f7f72'], [-0.1, 6.1, 0, 1.2, '#578a7a']] as const) m.ball(leaf, c, [x, y, z], [r, r * 0.5, r * 0.95], 8, 5).ball(leaf, SNOW, [x, y + r * 0.2, z], [r * 0.95, r * 0.42, r * 0.9], 8, 4);
+  } else if (k === 'pine') {
     m.limb(body, '#7a4e36', [0, -0.5, 0], [0.35, 2.6, 0.1], 0.36, 0.24, 6).limb(body, '#7a4e36', [0.35, 2.6, 0.1], [-0.1, 5.2, -0.1], 0.24, 0.12, 6).limb(body, '#7a4e36', [0.3, 2.3, 0.1], [1.7, 3.2, 0.5], 0.14, 0.08, 5).limb(body, '#7a4e36', [0.2, 3.1, 0], [-1.5, 3.9, -0.4], 0.13, 0.07, 5);
     for (const [x, y, z, r, c] of [[1.8, 3.4, 0.5, 1.35, '#3f7a4c'], [-1.6, 4.1, -0.4, 1.5, '#4a8a52'], [0.2, 4.7, 1.1, 1.3, '#3f7a4c'], [0.5, 5.2, -1, 1.25, '#4a8a52'], [-0.1, 6, 0, 1.45, '#5a9a58']] as const) m.ball(leaf, c, [x, y, z], [r, r * 0.52, r * 0.95], 9, 5);
-  } else if (k === 'sakura') {
+  } else if (k === 'sakura' || k === 'maple' || k === 'oak') {
+    const [a, b, d] = k === 'sakura' ? ['#f4a9bd', '#f7bccb', '#fbd0da'] : k === 'maple' ? ['#cf4f2c', '#dd6f30', '#e89a3c'] : ['#5f9a48', '#74ab55', '#8abb62'];
     m.limb(body, '#6a4440', [0, -0.5, 0], [0.2, 2, 0], 0.34, 0.24, 6).limb(body, '#6a4440', [0.2, 1.8, 0], [1.4, 3.3, 0.3], 0.18, 0.1, 5).limb(body, '#6a4440', [0.1, 1.8, 0], [-1.3, 3.2, -0.3], 0.18, 0.1, 5);
-    for (const [x, y, z, r, c] of [[1.5, 3.7, 0.4, 1.4, '#f4a9bd'], [-1.5, 3.6, -0.4, 1.5, '#f7bccb'], [0, 4.6, 0, 1.7, '#fbd0da'], [0.2, 3.7, 1.4, 1.2, '#f4a9bd'], [-0.1, 3.8, -1.4, 1.25, '#f7bccb']] as const) m.ball(leaf, c, [x, y, z], [r, r * 0.78, r], 9, 6);
+    for (const [x, y, z, r, c] of [[1.5, 3.7, 0.4, 1.4, a], [-1.5, 3.6, -0.4, 1.5, b], [0, 4.6, 0, 1.7, d], [0.2, 3.7, 1.4, 1.2, a], [-0.1, 3.8, -1.4, 1.25, b]] as const) m.ball(leaf, c, [x, y, z], [r, r * 0.78, r], 9, 6);
   } else if (k === 'rock') m.ball(body, '#8d8f98', [0, 0.35, 0], [1.1, 0.8, 0.85], 7, 4).ball(body, '#7c7e8a', [0.8, 0.15, 0.4], [0.6, 0.45, 0.55], 6, 4).ball(body, '#7f9a5a', [-0.1, 0.92, 0], [0.7, 0.28, 0.55], 7, 3);
   else if (k === 'torii') {
     for (const s of [-1, 1]) m.pillar(body, '#d8402c', 2.6 * s, 0, 0.5, 6.2, 0.34, 0.28, 9).pillar(body, LACQ, 2.6 * s, 0, -0.5, 0.6, 0.42, 0.4, 9);
     m.box(body, '#d8402c', [0, 4.9, 0], [6.6, 0.4, 0.34]).box(body, '#d8402c', [0, 6.25, 0], [7.8, 0.42, 0.5]).box(body, LACQ, [0, 6.6, 0], [8.8, 0.32, 0.72]).box(body, '#d8402c', [0, 5.55, 0], [0.4, 0.9, 0.3]);
     for (const s of [-1, 1]) m.limb(body, LACQ, [4.2 * s, 6.6, 0], [4.9 * s, 6.95, 0], 0.2, 0.17, 4);
-  } else if (k === 'house') m.box(body, '#efe2c6', [0, 1.3, 0], [6, 2.8, 4.4]).box(body, WOOD, [0, 1.2, 2.22], [1.6, 2.2, 0.1]).pillar(body, '#b08a4c', 0, 0, 2.5, 5.4, [5.4, 4.4], [2.2, 0.35], 4, Math.PI / 4).box(body, '#7a5a34', [0, 5.45, 0], [3.6, 0.4, 0.6]);
+  } else if (k === 'house') m.box(body, '#efe2c6', [0, 1.3, 0], [6, 2.8, 4.4]).box(body, WOOD, [0, 1.2, 2.22], [1.6, 2.2, 0.1]).pillar(body, '#b08a4c', 0, 0, 2.5, 5.4, [5.4, 4.4], [3.2, 0.3], 4, Math.PI / 4).pillar(body, '#c9a462', 0, 0, 3.3, 3.55, [4.95, 3.5], [4.8, 3.2], 4, Math.PI / 4).box(body, '#6a4a2c', [0, 5.5, 0], [5.2, 0.5, 0.9]).box(body, '#7a5a34', [-1.7, 5.7, 0], [0.3, 0.5, 1.5]).box(body, '#7a5a34', [0, 5.7, 0], [0.3, 0.5, 1.5]).box(body, '#7a5a34', [1.7, 5.7, 0], [0.3, 0.5, 1.5]);
   else if (k === 'flag') m.limb(body, LACQ, [0, 0, 0], [0, 7.4, 0], 0.08, 0.06, 5).box(leaf, CLAN, [0.62, 5.2, 0], [1.15, 4, 0.06]).box(leaf, WHITE, [0.62, 5.7, 0], [1.16, 1, 0.08]).ball(leaf, CLAN_D, [0.62, 5.7, 0], [0.32, 0.32, 0.09], 8, 4);
   else if (k === 'stake') { for (const x of [-1.6, -0.55, 0.5, 1.55]) m.limb(body, '#a87845', [x, -0.3, -0.7], [x + 0.1, 2.1, 0.9], 0.13, 0.02, 5); m.limb(body, '#8a5a34', [-2, 0.8, 0.1], [2, 0.85, 0.1], 0.1, 0.1, 5); }
   else if (k === 'lantern') m.box(body, '#8d8f98', [0, 0.2, 0], [1, 0.4, 1]).pillar(body, '#9a9ca6', 0, 0, 0.4, 1.4, 0.2, 0.17, 7).box(body, 'glow:#ffc860', [0, 1.75, 0], [0.62, 0.55, 0.62]).pillar(body, '#7c7e8a', 0, 0, 2, 2.6, 0.85, 0.08, 4, Math.PI / 4);

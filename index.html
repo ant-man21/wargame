@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Hold the hill: test battle</title>
-    <meta name="claude:search" content="A playable test battle for a phone war game set in feudal Japan. You command about 500 or 1,000 soldiers in six units (one big block of spears, samurai, archers and cavalry) with your fingers: draw a line and they form up on it, tap a unit and then the ground to move or an enemy to attack. Choose an even fight or be outnumbered. Drawn as a woodblock print, with one view from above for giving orders and one down on the field for watching." />
+    <meta name="claude:search" content="A phone war game set in feudal Japan, drawn as a woodblock print. A run is five battles on made-up maps (a meadow, two bridges, a hill, a forest ambush, a village, a night raid, a snowy pass) and then a castle to storm. You command about 500 soldiers with your fingers from above and can watch from down on the field. Before each battle you share your men out into units, and between battles you camp by the road and take one of three offers. The men you lose stay lost. Single battles can be played too." />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#2f5f8f" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -22,13 +22,37 @@
       button { font: inherit; color: var(--ink); background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); min-height: 44px; padding: 0 14px; margin: 0; cursor: pointer; }
       button:active { transform: translateY(1px); } button:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
       button[aria-pressed=true], button.go { background: var(--on); color: var(--onink); }
-      body[data-mode=menu] :is(#top, #foot), body[data-mode=over] #foot { display: none; } body[data-view=watch] #foot, body:not([data-view=watch][data-mode=fight]) #orders { display: none; }
+      body:is([data-mode=menu], [data-mode=camp]) :is(#top, #foot), body[data-mode=over] #foot { display: none; } body[data-view=watch] #foot, body:not([data-view=watch][data-mode=fight]) #orders { display: none; }
       #orders { position: fixed; right: var(--rt); bottom: var(--bt); min-height: 50px; padding: 0 20px; font-size: 20px; background: var(--on); color: var(--onink); }
 
       #top { position: fixed; top: var(--t); left: var(--l); right: var(--rt); display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; pointer-events: none; }
       #top button { pointer-events: auto; padding: 0; } #pause svg { display: block; margin: auto; }
       #odds { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; max-width: 340px; width: 100%; justify-self: center; padding: 3px 9px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); font-variant-numeric: tabular-nums; }
       #odds div { height: 8px; background: var(--them); } #odds i { display: block; height: 100%; background: var(--you); transition: width .3s; } #you { color: var(--you); } #them { color: var(--them); }
+
+      #task { grid-column: 1 / -1; justify-self: center; margin: 0; padding: 3px 12px; background: var(--ink); color: var(--paper); border-radius: var(--r); font-size: 16px; font-variant-numeric: tabular-nums; }
+      #shout { position: fixed; top: 24%; left: 0; right: 0; width: fit-content; max-width: calc(100% - 32px); margin: auto; padding: 8px 18px; background: var(--them); color: var(--onink); border: var(--b) solid var(--line); border-radius: var(--r); font-size: 20px; text-align: center; pointer-events: none; animation: shout .25s ease-out; }
+      @keyframes shout { from { transform: scale(1.25); opacity: 0; } }
+      #title { position: fixed; left: var(--l); right: var(--rt); bottom: calc(var(--bt) + 18px); max-width: 400px; margin: auto; padding: 14px 18px 16px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); pointer-events: none; animation: rise .4s ease-out; } #title p { margin: 6px 0 0; }
+      @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+      :is(#title, #next) h2, #sheet h2 { margin: 0; font-weight: 400; font-size: 28px; line-height: 1.08; } :is(#title, #next) small { font-size: 15px; color: var(--them); }
+
+      .painted, .painted canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      #camp { position: fixed; inset: 0; pointer-events: none; } #camp button { pointer-events: auto; }
+      #leave { position: absolute; top: var(--t); left: var(--l); }
+      #road { position: absolute; top: calc(var(--t) + 5px); right: var(--rt); display: flex; gap: 5px; align-items: end; height: 36px; padding: 5px 9px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
+      #road i { width: 13px; height: 18px; border: 1.5px solid var(--line); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); background: color-mix(in srgb, var(--ink) 18%, var(--panel)); } #road .done { background: var(--you); } #road .now { height: 24px; background: var(--them); }
+      #road i:last-child { width: 28px; height: 24px; border: 0; background: color-mix(in srgb, var(--ink) 45%, var(--panel)); clip-path: polygon(0 100%, 12% 66%, 6% 66%, 24% 48%, 18% 48%, 36% 30%, 32% 30%, 50% 0, 68% 30%, 64% 30%, 82% 48%, 76% 48%, 94% 66%, 88% 66%, 100% 100%); } #road i.now:last-child { background: var(--them); }
+      #news { position: absolute; top: calc(var(--t) + 54px); left: var(--l); right: var(--rt); width: fit-content; max-width: 380px; margin: 0 auto; padding: 6px 13px; background: var(--ink); color: var(--paper); border-radius: var(--r); font-size: 16px; text-align: center; text-wrap: balance; }
+      .tag { position: absolute; left: 0; top: 0; padding: 0 13px 0 25px; white-space: nowrap; will-change: transform; } .tag:active { transform: none; } .tag::before { content: ''; position: absolute; left: 10px; top: 50%; width: 7px; height: 7px; margin-top: -4px; border-radius: 9px; background: var(--them); } .tag::after { content: ''; position: absolute; left: var(--at, 50%); top: 100%; width: 1.5px; height: 16px; background: var(--line); } #mine::before { background: var(--you); }
+      #next { position: absolute; left: var(--l); right: var(--rt); bottom: var(--bt); max-width: 420px; margin: auto; padding: 11px 13px 12px 15px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); } #next { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; align-items: center; } #next h2 { font-size: 25px; } #next p { grid-column: 1 / -1; margin: 7px 0 0; } #march { grid-column: 2; grid-row: 1 / 3; width: auto; min-width: 116px; margin: 0; padding: 0 20px; }
+      #sheet { position: fixed; inset: 0; display: grid; align-items: end; justify-items: center; padding: var(--t) var(--rt) var(--bt) var(--l); background: color-mix(in srgb, var(--ink) 38%, transparent); } #sheet > div { width: min(100%, 440px); max-height: 100%; overflow: auto; padding: 14px 15px 15px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); } #sheet p { margin: 4px 0 0; } .sheet, .sheet > div, #sheet > div { touch-action: pan-y; overscroll-behavior: contain; }
+      .offer { display: grid; grid-template-columns: 74px 1fr; gap: 12px; align-items: center; width: 100%; margin-top: 9px; padding: 9px 11px 9px 9px; text-align: left; } .offer canvas { width: 74px; height: 74px; border: 1.5px solid var(--line); } .offer b { display: block; font-weight: 400; font-size: 19px; } .offer small { font-size: 16px; opacity: .85; }
+      .kind { display: grid; grid-template-columns: 1fr 44px 44px; gap: 3px 6px; margin-top: 11px; } .kind span { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; } .kind canvas { width: 20px; height: 20px; } .kind b { font-weight: 400; } .kind button { padding: 0; font-size: 24px; } .kind button:disabled { opacity: .35; }
+      .bar { display: flex; gap: 6px; height: 44px; touch-action: none; cursor: ew-resize; } .bar i { flex: 1 1 0; min-width: 0; display: grid; place-items: center; background: var(--you); color: var(--paper); font-style: normal; font-variant-numeric: tabular-nums; overflow: hidden; position: relative; } .bar i + i::before { content: ''; position: absolute; left: 3px; top: 13px; bottom: 13px; width: 3px; background: var(--pick); }
+      .tip { font-size: 15px; opacity: .85; }
+      #places { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; } #places button { padding: 0 6px; font-size: 16px; } .pair { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 14px; } .pair button { min-height: 52px; } .pair .go { font-size: 20px; }
+      details { margin-top: 12px; } summary { min-height: 32px; cursor: pointer; }
 
       #foot { position: fixed; left: var(--l); right: var(--rt); bottom: var(--bt); pointer-events: none; }
       #foot > * { pointer-events: auto; max-width: 480px; margin-inline: auto; }
@@ -54,14 +78,17 @@
       .sheet p { margin: 8px 0 0; } .two { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; } .two button + button { border-left: 0; }
       .how b { font-weight: 400; color: var(--them); } .how { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; } .how li { display: grid; grid-template-columns: 58px 1fr; gap: 11px; align-items: center; } .how svg { display: block; width: 58px; height: 42px; background: #d9d9a0; border: 1px solid var(--line); }
       .big { display: block; width: 100%; margin-top: 16px; min-height: 54px; font-size: 22px; background: var(--on); color: var(--onink); } .plain { display: block; width: 100%; margin-top: 8px; }
-      #told p { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); } #told { margin-top: 12px; } #told b { font-weight: 400; text-align: right; } #kept, #noted { font-size: 15px; opacity: .8; text-wrap: balance; } #fair { margin-top: 8px; }
+      #told p { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); } #told { margin-top: 12px; } #menu { place-items: end center; } #menu .how { margin-top: 6px; } #told b { font-weight: 400; text-align: right; } #kept, #noted { font-size: 15px; opacity: .8; text-wrap: balance; } #fair { margin-top: 8px; }
       #paused { position: fixed; top: calc(var(--t) + 54px); left: var(--l); right: var(--rt); max-width: 372px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
       #paused p { margin: 0; grid-column: 1 / -1; } #paused b { font-weight: 400; color: var(--them); } #pace { font-size: 15px; opacity: .8; } claude-share { grid-column: 1 / -1; --claude-color: var(--ink); --claude-height: 44px; }
       #sorry { position: fixed; inset: 40% 24px auto; text-align: center; color: #fff; }
       @media (max-height: 480px) {
         #foot > * { margin-left: 0; } #foot { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 6px 10px; align-items: end; } #hint { grid-column: 1 / -1; margin: 0; } #acts { grid-column: 2; grid-row: 2; margin: 0; max-width: 400px; width: 100%; margin-left: auto; } #cards { grid-row: 2; width: 100%; }
-        #menu > div { width: min(100%, 720px); display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; padding: 14px 18px; } #menu .left { grid-row: 1 / 3; } #menu .how { margin-top: 0; } #menu .last { align-self: end; } #play { margin-top: 10px; }
+        #menu { place-items: center end; } #next { left: auto; width: 316px; } #news { top: auto; bottom: var(--bt); right: auto; max-width: min(360px, 48vw); } #title { right: auto; width: 380px; } #sheet > div { width: min(100%, 560px); } #places { grid-template-columns: repeat(4, 1fr); } #pick > div { width: min(100%, 620px); }
+        #body:has(.offer) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .offer { grid-template-columns: 1fr; align-content: start; } #body:has(.kind) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; } #body .tip { align-self: center; } #shout { top: 34%; }
+        #end > div { width: min(100%, 600px); padding: 12px 18px 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; } #end :is(h2, .why, #told, #kept) { grid-column: 1 / -1; } #end .why { margin-top: 4px; } #told { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; margin-top: 8px; } #told p { margin: 6px 0 0; padding-top: 6px; } #end :is(.big, .plain) { margin-top: 10px; min-height: 48px; } #again:has(+ [hidden]) { grid-column: 1 / -1; }
       }
+      @media (max-height: 480px) and (max-width: 740px) { #foot { grid-template-columns: minmax(0, 1fr) auto; } #acts button { padding: 0 10px; } }
       @media (max-height: 620px) and (max-width: 480px) { .sheet h1 { font-size: 28px; } .sheet > div { padding: 12px 14px; } .how { gap: 6px; margin-top: 10px; } .two { margin-top: 10px; } .big { margin-top: 11px; } body { font-size: 16px; } }
       @media (prefers-reduced-motion: reduce) { .card.shaky { animation: none; background: var(--them); } }
     </style>
@@ -73,26 +100,43 @@
     <div id="top">
       <button id="pause" aria-label="Pause"><svg width="16" height="18" viewBox="0 0 16 18"><path d="M1 1h5v16H1zM10 1h5v16h-5z" fill="currentColor" /></svg></button>
       <div id="odds"><span id="you"></span><div><i></i></div><span id="them"></span></div>
+      <p id="task" hidden></p>
     </div>
     <div id="foot"><p id="hint" hidden></p><div id="acts"></div><div id="cards" role="group" aria-label="Your units"></div></div>
     <button id="orders">Orders</button>
 
-    <section id="menu" class="sheet scroll"><div>
+    <section id="menu" class="sheet"><div>
       <div class="left">
         <h1></h1><p id="story"></p>
         <div id="looks" class="two" role="group" aria-label="Look"></div>
-        <div id="size" class="two" role="group" aria-label="Your army"><button data-k="1" aria-pressed="true">500 men</button><button data-k="2" aria-pressed="false">1,000 men</button></div>
-        <div id="fair" class="two" role="group" aria-label="The odds"><button data-fair="1" aria-pressed="true">Even fight</button><button data-fair="0" aria-pressed="false">Outnumbered</button></div>
+        <button id="go" class="big" hidden></button><button id="new" class="big">Set out</button><button id="one" class="plain">One battle</button>
       </div>
+      <details class="last"><summary>How to give orders</summary>
       <ul class="how">
         <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M8 30Q28 20 50 28" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M8 30Q28 20 50 28" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M7 12h12v9H7zM23 8h12v9H23zM39 10h12v9H39z" fill="#2f5d8c" stroke="#2b2433" /></svg><span>Pick units, then <b>draw a line</b>. They form up on it.</span></li>
         <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M12 34Q14 14 38 14" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M12 34Q14 14 38 14" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M6 24h12v13H6z" fill="#2f5d8c" stroke="#2b2433" /><path d="M39 6h12v14H39z" fill="#cf4630" stroke="#2b2433" /></svg><span><b>Tap a unit, then tap</b> where to go, or an enemy to attack.</span></li>
         <li><svg viewBox="0 0 58 42" aria-hidden="true"><circle cx="19" cy="25" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><circle cx="39" cy="17" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><path d="M10 31l-5 4M48 11l5-4" stroke="#2b2433" stroke-width="2.4" stroke-linecap="round" /></svg><span>With nobody picked, <b>one finger</b> moves the map. Double-tap to zoom.</span></li>
       </ul>
-      <div class="last"><button id="play" class="big">To the field</button><p id="noted" hidden>Your taps in battle are saved so Claude can see how it played.</p></div>
+      </details>
+      <p id="noted" hidden>Your taps in battle are saved so Claude can see how it played.</p>
     </div></section>
+    <section id="pick" class="sheet" hidden><div>
+      <h2>One battle</h2>
+      <div id="places" role="group" aria-label="Where"></div>
+      <div id="size" class="two" role="group" aria-label="Your army"><button data-k="1" aria-pressed="true">500 men</button><button data-k="2" aria-pressed="false">1,000 men</button></div>
+      <div id="fair" class="two" role="group" aria-label="The odds"><button data-fair="1" aria-pressed="true">Even fight</button><button data-fair="0" aria-pressed="false">Outnumbered</button></div>
+      <div class="pair"><button id="back">Back</button><button id="play" class="go">To the field</button></div>
+    </div></section>
+    <section id="camp" hidden>
+      <button id="leave">Menu</button><div id="road" role="img"></div><p id="news"></p>
+      <button id="who" class="tag"></button><button id="mine" class="tag"></button>
+      <div id="next"><small></small><h2></h2><p></p><button id="march" class="big">March</button></div>
+    </section>
+    <section id="sheet" hidden><div><h2></h2><p></p><div id="body"></div></div></section>
+    <div id="title" hidden><small></small><h2></h2><p></p></div>
+    <p id="shout" role="status" hidden></p>
     <section id="paused" hidden><p><b>Paused.</b> You can still give orders.</p><button id="resume" class="go">Go on</button><button id="quit">Leave</button><p id="pace"></p><claude-share></claude-share></section>
-    <section id="end" class="sheet" hidden><div><h2></h2><div id="told"></div><p id="kept" hidden></p><button id="again" class="big">Fight again</button><button id="change" class="plain">Change your army</button></div></section>
+    <section id="end" class="sheet" hidden><div><h2></h2><p class="why"></p><div id="told"></div><p id="kept" hidden></p><button id="again" class="big"></button><button id="change" class="plain"></button></div></section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

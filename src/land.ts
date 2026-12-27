@@ -1,66 +1,98 @@
-// The battlefield. x runs left to right, y away from you, both in metres. Your hill is in the south, theirs is the north.
-import { clamp, hash, rng, smooth } from './util.ts';
+// The battlefield under everybody's feet. x runs left to right, y away from you, both in metres. You're in the south.
+// places.ts makes them up; `lay` puts one down, and from then on everybody asks `height`, `inWoods` and the rest about it.
+import { clamp, smooth } from './util.ts';
 
 /** Where units may stand. */
 export const FIELD = { x: 56, south: -88, north: 96 };
-export const HILL = { x: 0, y: -50, r: 44, h: 7 };
-/** In the trees horses are slow and arrows get caught. */
-export const WOODS = [{ x: -44, y: -4, r: 14 }, { x: 43, y: 33, r: 14 }];
-export const STREAM_W = 3.4;
+export type Season = 'spring' | 'summer' | 'autumn' | 'snow' | 'dusk';
+/** `flat` squashes it from north to south. */
+export type Hill = { x: number; y: number; r: number; h: number; flat?: number };
+export type Spot2 = { x: number; y: number; r: number };
+/** A way over the river or through the wall, `w` metres wide. `hp`: it's a shut gate, and this is how much beating it takes. */
+export type Gap = { x: number; w: number; hp: number };
+/** A wavy line: y = at + slope x + a sin(x/p + q) + b sin(x/pb + qb). */
+export type Wave = { at: number; slope: number; a: number; p: number; q: number; b: number; pb: number; qb: number };
+export type PropKind = 'pine' | 'snowpine' | 'sakura' | 'maple' | 'oak' | 'rock' | 'torii' | 'house' | 'flag' | 'stake' | 'lantern' | 'bridge' | 'paddy' | 'wall' | 'gate' | 'door' | 'tower' | 'tent' | 'maku' | 'fire' | 'rack' | 'barrel' | 'steed' | 'castle' | 'fuji' | 'ridge';
+/** What stands about. `s` is size, `v` picks a variant, `h` is how high it stands if not on the ground. */
+export type Prop = { kind: PropKind; x: number; y: number; s: number; f: number; v: number; side?: 0 | 1; h?: number };
+export type Land = {
+  season: Season;
+  /** Shifts the patches of grass and earth, so two maps never look alike. */
+  seed: number;
+  /** How far north you may stand before the battle starts. */
+  line: number;
+  hills: Hill[];
+  /** In the trees horses are slow and arrows get caught. */
+  woods: Spot2[];
+  /** Flooded fields: slow going for everybody. */
+  wet: { x: number; y: number; w: number; d: number }[];
+  /** `w` is half its width. Nobody can wade through a deep one: they need a bridge. */
+  stream: (Wave & { w: number; deep: boolean }) | null;
+  /** x = at + a sin(y/p + q) */
+  road: { at: number; a: number; p: number; q: number };
+  /** A castle wall from side to side at this y. */
+  wall: number | null;
+  /** Bridges, or gates and breaches. */
+  gaps: Gap[];
+  props: Prop[];
+};
+
+export let land: Land;
+const X0 = -230, Y0 = -150, STEP = 2, NX = 231, NY = 226, grid = new Float32Array(NX * NY);
 export const ROAD_W = 2.2;
 
-// The look files repeat these two in shader code (GLSL_LAND), so change both.
-export const streamY = (x: number) => 9 + 6 * Math.sin(x / 24) + 2.5 * Math.sin(x / 10 + 1);
-export const roadX = (y: number) => 9 * Math.sin(y / 31) + 3;
+export function lay(l: Land): void {
+  land = l;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) grid[j * NX + i] = shape(X0 + i * STEP, Y0 + j * STEP);
+}
+
+// The look files repeat these in shader code (GLSL_LAND), so change both.
+export const streamY = (x: number) => { const s = land.stream; return s ? s.at + s.slope * x + s.a * Math.sin(x / s.p + s.q) + s.b * Math.sin(x / s.pb + s.qb) : 999; };
+const lean = (x: number) => { const s = land.stream!; return Math.hypot(1, s.slope + (s.a / s.p) * Math.cos(x / s.p + s.q) + (s.b / s.pb) * Math.cos(x / s.pb + s.qb)); };
+export const roadX = (y: number) => land.road.at + land.road.a * Math.sin(y / land.road.p + land.road.q);
 export const GLSL_LAND = `
-float streamY(float x){return 9.+6.*sin(x/24.)+2.5*sin(x/10.+1.);}
-float roadX(float y){return 9.*sin(y/31.)+3.;}
-float streamD(vec2 p){float s=6./24.*cos(p.x/24.)+.25*cos(p.x/10.+1.);return abs(p.y-streamY(p.x))/sqrt(1.+s*s);}
-float roadD(vec2 p){float s=9./31.*cos(p.y/31.);return abs(p.x-roadX(p.y))/sqrt(1.+s*s);}
+uniform vec4 uSa,uSb,uRo; uniform float uWide; uniform vec2 uOff;
+float streamY(float x){return uSa.x+uSa.y*x+uSa.z*sin(x/uSa.w+uSb.x)+uSb.y*sin(x/uSb.z+uSb.w);}
+float roadX(float y){return uRo.x+uRo.y*sin(y/uRo.z+uRo.w);}
+float streamD(vec2 p){if(uWide<=0.)return 99.;float s=uSa.y+uSa.z/uSa.w*cos(p.x/uSa.w+uSb.x)+uSb.y/uSb.z*cos(p.x/uSb.z+uSb.w);return abs(p.y-streamY(p.x))/sqrt(1.+s*s);}
+float roadD(vec2 p){float s=uRo.y/uRo.z*cos(p.y/uRo.z+uRo.w);return abs(p.x-roadX(p.y))/sqrt(1.+s*s);}
 `;
 /** Metres from the middle of the stream / the road. */
-export const streamD = (x: number, y: number) => Math.abs(y - streamY(x)) / Math.hypot(1, 0.25 * Math.cos(x / 24) + 0.25 * Math.cos(x / 10 + 1));
-export const roadD = (x: number, y: number) => Math.abs(x - roadX(y)) / Math.hypot(1, (9 / 31) * Math.cos(y / 31));
+export const streamD = (x: number, y: number) => (land.stream ? Math.abs(y - streamY(x)) / lean(x) : 99);
+export const roadD = (x: number, y: number) => Math.abs(x - roadX(y)) / Math.hypot(1, (land.road.a / land.road.p) * Math.cos(y / land.road.p + land.road.q));
 
 const mound = (d: number, r: number) => { const t = clamp(1 - d / r, 0, 1); return t * t * (3 - 2 * t); };
-export function height(x: number, y: number): number {
-  let h = HILL.h * Math.min(1, 1.25 * mound(Math.hypot(x - HILL.x, (y - HILL.y) * 1.15), HILL.r));
-  h += 3.2 * mound(Math.hypot(x - 34, y - 58), 24) + 2.4 * mound(Math.hypot(x + 30, y - 66), 26);
-  h += 0.35 * Math.sin(x / 9 + 2) * Math.cos(y / 11);
+function shape(x: number, y: number): number {
+  let h = 0.35 * Math.sin(x / 9 + 2) * Math.cos(y / 11);
+  for (const k of land.hills) h += k.h * Math.min(1, 1.25 * mound(Math.hypot(x - k.x, (y - k.y) * (k.flat ?? 1)), k.r));
   // the land climbs away at the sides and behind their camp
-  h += 11 * smooth(60, 108, Math.abs(x)) * (0.7 + 0.5 * Math.sin(y / 23 + (x > 0 ? 2 : 0))) + 14 * smooth(108, 165, y);
-  h += 9 * smooth(96, 140, -y);
-  return h * smooth(1.5, 9, streamD(x, y)) - 0.7 * (1 - smooth(STREAM_W * 0.4, STREAM_W * 1.3, streamD(x, y)));
+  h += 11 * smooth(60, 108, Math.abs(x)) * (0.7 + 0.5 * Math.sin(y / 23 + (x > 0 ? 2 : 0))) + 14 * smooth(108, 165, y) + 9 * smooth(96, 140, -y);
+  const s = land.stream; if (!s) return h;
+  const d = streamD(x, y); return h * smooth(s.w * 0.44, s.w + 5.6, d) - (s.deep ? 1.5 : 0.7) * (1 - smooth(s.w * 0.4, s.w * 1.3, d));
 }
-export const inStream = (x: number, y: number) => Math.abs(y - streamY(x)) < STREAM_W * 1.2 && streamD(x, y) < STREAM_W;
-export const inWoods = (x: number, y: number) => WOODS.some((w) => (x - w.x) ** 2 + (y - w.y) ** 2 < w.r * w.r);
+/** The ground itself, without bridges. */
+export function ground(x: number, y: number): number {
+  const a = clamp((x - X0) / STEP, 0, NX - 1.001), b = clamp((y - Y0) / STEP, 0, NY - 1.001), i = Math.floor(a), j = Math.floor(b), u = a - i, v = b - j, k = j * NX + i;
+  return (grid[k] * (1 - u) + grid[k + 1] * u) * (1 - v) + (grid[k + NX] * (1 - u) + grid[k + NX + 1] * u) * v;
+}
+/** Half the length of a bridge over a river `w` wide each side of its middle, and how high its deck is `d` from there. */
+export const span = (w: number) => w + 4;
+export const deck = (d: number, w: number) => { const t = clamp(d / span(w), 0, 1); return 0.25 + 1.7 * (1 - t * t); };
+/** How high a man's feet are. */
+export function height(x: number, y: number): number {
+  const s = land.stream; if (s?.deep) for (const g of land.gaps) if (Math.abs(x - g.x) < g.w / 2 + 0.4) { const d = Math.abs(y - streamY(g.x)); if (d < span(s.w)) return Math.max(ground(x, y), deck(d, s.w)); }
+  return ground(x, y);
+}
+export const inStream = (x: number, y: number) => { const s = land.stream; return !!s && !s.deep && Math.abs(y - streamY(x)) < s.w * 1.6 && streamD(x, y) < s.w; };
+export const inWoods = (x: number, y: number) => land.woods.some((w) => (x - w.x) ** 2 + (y - w.y) ** 2 < w.r * w.r);
+export const inWet = (x: number, y: number) => land.wet.some((w) => Math.abs(x - w.x) < w.w / 2 && Math.abs(y - w.y) < w.d / 2);
 
-/** What stands about: placed by hand in groups, never scattered evenly. `s` is size, `v` picks a variant. */
-export type Prop = { kind: 'pine' | 'sakura' | 'rock' | 'torii' | 'house' | 'flag' | 'stake' | 'lantern'; x: number; y: number; s: number; f: number; v: number; side?: 0 | 1 };
-export const PROPS: Prop[] = [];
-{
-  const r = rng(11);
-  const put = (kind: Prop['kind'], x: number, y: number, s = 1, f = r() * 6.3, side?: 0 | 1) => PROPS.push({ kind, x, y, s, f, v: r(), side });
-  const grove = (kind: 'pine' | 'sakura', cx: number, cy: number, rad: number, n: number, s = 1) => {
-    const got: [number, number][] = [];
-    for (let i = 0; i < n * 14 && got.length < n; i++) {
-      const a = r() * 6.283, d = Math.sqrt(r()) * rad, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
-      if (got.some(([p, q]) => (p - x) ** 2 + (q - y) ** 2 < 18 * s * s) || streamD(x, y) < 5 || roadD(x, y) < 5) continue;
-      got.push([x, y]);
-      put(kind, x, y, s * (0.8 + r() * 0.5));
-    }
-  };
-  for (const w of WOODS) grove('pine', w.x, w.y, w.r - 1, 17);
-  grove('sakura', -50, -62, 9, 5, 1.1); grove('sakura', 51, -40, 7, 4, 1.15); grove('sakura', 52, 74, 8, 5);
-  for (const [x, y, rad, n] of [[-76, -34, 13, 12], [-78, 30, 15, 15], [-72, 70, 12, 11], [77, -72, 14, 13], [79, -6, 14, 13], [78, 58, 13, 12], [-30, 118, 13, 9], [34, 121, 14, 10], [-60, 104, 10, 8], [62, 106, 10, 8], [-52, -104, 14, 12], [44, -106, 14, 12], [-98, 0, 15, 12], [98, 30, 15, 12], [-96, 74, 14, 10], [98, -44, 14, 10]] as const) grove('pine', x, y, rad, n, 1.1);
-  for (const [x, y, s] of [[-24, -14, 1.3], [-21.5, -15.5, 0.7], [27, -8, 1], [29, -6.5, 1.5], [-52, 42, 1.4], [-49, 44, 0.8], [18, 42, 0.8], [50, 2, 1.2], [-36, 84, 1.2], [12, -78, 1]] as const) put('rock', x, y, s);
-  for (const x of [-34, -20, -8, 7, 22, 40, 52, -50]) for (const k of [-1, 1]) if (hash(x, k) > 0.35) put('rock', x + k * 2.3, streamY(x + k * 2.3) + k * 3.7, 0.55 + hash(x) * 0.5);
-  put('torii', roadX(-72), -72, 1, Math.PI / 2);
-  for (const [x, y, f] of [[-66, 52, 0.2], [-72, 45, 1.4], [-64, 61, 0.4], [68, 14, 1.7], [73, 22, 0.1]] as const) put('house', x, y, 1, f);
-  for (const x of [-20, -12, 14, 22]) put('flag', x, -66 - Math.abs(x) * 0.12, 1, Math.PI / 2, 0);
-  for (const x of [-40, -28, -16, 16, 28, 40]) put('flag', x, 98 + hash(x) * 3, 1.1, -Math.PI / 2, 1);
-  for (const x of [-26, -21.5, -17, 17, 21.5, 26]) put('stake', x, -24 - Math.abs(x) * 0.1, 1, Math.PI / 2);
-  for (const [x, y] of [[-9, -72], [15, -72], [-30, -47], [31, -47]]) put('lantern', x, y);
-}
+/** What can't be crossed except at a gap: a deep river or a castle wall. Where its middle is, and how thick it is from there. */
+export const barred = () => land.wall !== null || !!land.stream?.deep;
+export const barY = (x: number) => land.wall ?? streamY(x);
+export const thick = (x: number) => (land.wall !== null ? 1.5 : land.stream ? land.stream.w * lean(x) : 0);
+
+/** How wide a thing is to a man walking round it. 0: he walks through. */
+const ROUND: Partial<Record<PropKind, number>> = { pine: 0.5, snowpine: 0.5, sakura: 0.5, maple: 0.5, oak: 0.5, house: 3.2, tent: 2.4, tower: 3.4, fire: 0.9 };
 /** Props a man walks round. */
-export const SOLID = PROPS.filter((p) => (p.kind === 'pine' || p.kind === 'sakura' || p.kind === 'rock') && Math.abs(p.x) < FIELD.x + 2 && p.y > FIELD.south && p.y < FIELD.north);
+export const solid = (): Spot2[] => land.props.flatMap((p) => { const r = p.kind === 'rock' ? 0.9 * p.s : (ROUND[p.kind] ?? 0) * (p.kind === 'house' || p.kind === 'tent' ? p.s : 1); return r && Math.abs(p.x) < FIELD.x + 2 && p.y > FIELD.south && p.y < FIELD.north ? [{ x: p.x, y: p.y, r }] : []; });

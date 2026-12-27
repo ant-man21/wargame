@@ -1,5 +1,5 @@
 // The pixel look: a low-resolution picture blown up in whole pixels, seen from above at a slant, every sprite drawn in code.
-import { PROPS, height, roadD, streamD, streamY } from '../land.ts';
+import { type Land, type PropKind, ground as bare, height, land, roadD, streamD, streamY } from '../land.ts';
 import type { Kind } from '../units.ts';
 import { type Fallen, type Man, type Sim } from '../sim.ts';
 import type { Fx } from './fx.ts';
@@ -144,7 +144,7 @@ function prop(k: string, v: number): Sprite {
 
 const X0 = -84, X1 = 84, Y0 = -112, Y1 = 150;
 const upY = (y: number, h: number) => -y * PM * DEEP - h * PM * UP;
-const TOP = Math.floor(upY(Y1, 18)), BOTTOM = Math.floor(Math.min(...Array.from({ length: X1 - X0 + 1 }, (_, i) => upY(Y0, height(X0 + i, Y0)))));
+const TOP = Math.floor(upY(Y1, 18)), BOTTOM = Math.floor(upY(Y0, 1)); // the hills behind you are always higher than this
 
 export class PixelLook implements Look {
   canvas = document.createElement('canvas');
@@ -157,16 +157,22 @@ export class PixelLook implements Look {
 
   constructor() {
     this.canvas.style.imageRendering = 'pixelated';
-    const made = new Map<string, Sprite>(), get = (k: string, v: number) => { const id = k + v; if (!made.has(id)) made.set(id, prop(k, v)); return made.get(id)!; };
-    for (const p of PROPS) if (Math.abs(p.x) < X1) this.things.push({ x: p.x, y: p.y, h: height(p.x, p.y), side: p.kind === 'flag' ? p.side ?? 0 : undefined, s: p.kind === 'flag' ? this.flags[0][0] : get(p.kind, Math.floor(p.v * 3)) });
-    this.things = this.things.filter((t) => !(Math.abs(t.x - 9) < 26 && t.y > 74));
-    this.things.push({ x: 9, y: 84, h: height(9, 84), s: get('castle', 0) });
     for (let r = 2; r <= 15; r++) this.puffs.push([0, 1, 2, 3].map((worn) => { // smoke: round, lit from the upper left, eaten away by a dither
       const p = new Px(r * 2 + 2, r * 2 + 2); p.oval(r + 1, r + 1, r, r * 0.86, ['#ffffff', '#f1ecf4', '#cfc6dc']);
       if (worn) for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) if ([0, 2, 3, 1][(y & 1) * 2 + (x & 1)] < worn) p.d[y * p.w + x] = 0;
       return p.bake();
     }));
     for (const w of [5, 9]) { const s = new Px(w * 2 + 1, 7); s.oval(w + 0.5, 3.5, w, 3, INK); this.shadow.push(s.bake()); }
+  }
+  private laid: Land | null = null;
+  /** Draws up the land that was last laid down. It has pictures for the first map's things only; the rest borrow one or go without. */
+  private place(): void {
+    this.laid = land; this.things = []; this.sim = null; this.drawn = 0;
+    const LIKE: Partial<Record<PropKind, string>> = { pine: 'pine', snowpine: 'pine', sakura: 'sakura', maple: 'sakura', oak: 'pine', rock: 'rock', torii: 'torii', house: 'house', tent: 'house', stake: 'stake', lantern: 'lantern', flag: 'flag' };
+    const made = new Map<string, Sprite>(), get = (k: string, v: number) => { const id = k + v; if (!made.has(id)) made.set(id, prop(k, v)); return made.get(id)!; };
+    for (const p of land.props) if (LIKE[p.kind] && Math.abs(p.x) < X1) this.things.push({ x: p.x, y: p.y, h: height(p.x, p.y), side: p.kind === 'flag' ? p.side ?? 0 : undefined, s: p.kind === 'flag' ? this.flags[0][0] : get(LIKE[p.kind]!, Math.floor(p.v * 3)) });
+    this.things = this.things.filter((t) => !(Math.abs(t.x - 9) < 26 && t.y > 74));
+    this.things.push({ x: 9, y: 84, h: height(9, 84), s: get('castle', 0) });
     this.paint();
   }
   /** Drawn the first time it's needed. */
@@ -186,7 +192,8 @@ export class PixelLook implements Look {
         for (let Y = from; Y <= Math.min(h - 1, sy); Y++) {
           const d = (D[(Y & 3) * 4 + (X & 3)] + 0.5) / 16 - 0.5;
           let c: number;
-          if (sd < 3.3) c = sd > 2.6 && y > streamY(x) ? BANK : B[clamp(Math.floor(1.1 + (v2(x * 0.35, y * 1.1) - 0.5) * 2.4 + d * 0.5), 0, 1)];
+          if (hh > bare(x, y) + 0.05 || (land.wall !== null && Math.abs(y - land.wall) < 1.6 && land.gaps.every((g) => Math.abs(g.x - x) > g.w / 2))) c = R[Math.floor(y * 0.9) & 1];
+          else if (land.stream && sd < land.stream.w) c = sd > land.stream.w - 0.7 && y > streamY(x) ? BANK : B[clamp(Math.floor(1.1 + (v2(x * 0.35, y * 1.1) - 0.5) * 2.4 + d * 0.5), 0, 1)];
           else if (sd < 3.9) c = EDGE; else if (sd < 5.4 + d) c = S[sd < 4.8 ? 0 : 1];
           else if (rd < 2.3 + d * 0.5) c = R[v2(x * 0.7, y * 0.9) + d * 0.3 > 0.6 ? 1 : 0];
           else c = G[clamp(Math.round(1.2 + (v2(x * 0.07, y * 0.09) - 0.5) * 2.6 + (v2(x * 0.3, y * 0.4) - 0.5) * 0.9 - up * 3.4 - across * 4 + d * 0.55), 0, 3)];
@@ -214,6 +221,7 @@ export class PixelLook implements Look {
   }
 
   draw(sim: Sim, fx: Fx, cam: Cam, time: number, part: number): void {
+    if (this.laid !== land) this.place();
     const dt = clamp(time - this.last, 0, 0.05), g = this.c; this.last = time;
     this.k = Math.max(2, Math.round((Math.min(this.w, this.h) * this.dpr) / (Math.max(33, cam.span) * PM)));
     const w = Math.ceil((this.w * this.dpr) / this.k), h = Math.ceil((this.h * this.dpr) / this.k);
@@ -226,7 +234,7 @@ export class PixelLook implements Look {
     const b = this.bodies.getContext('2d')!;
     for (; this.drawn < sim.fallen.length && sim.time - sim.fallen[this.drawn].t > 0.42; this.drawn++) { const f = sim.fallen[this.drawn], s = this.body(f.kind, f.side); b.drawImage(s.img, Math.round((f.x - X0) * PM) - s.ox, Math.round(upY(f.y, height(f.x, f.y)) - TOP) - s.oy); }
     g.drawImage(this.ground, X0 * PM - ox, TOP - oy); g.drawImage(this.bodies, X0 * PM - ox, TOP - oy);
-    for (let i = 0; i < 46; i++) { const x = X0 + ((hash(i) * 168 + time * (1.2 + hash(i, 2))) % 168), y = streamY(x) + (hash(i, 3) - 0.5) * 4.4; g.fillStyle = i % 3 ? '#9fdcf6' : '#ffffff'; g.fillRect(Math.round(x * PM - ox), Math.round(upY(y, height(x, y)) - oy), 2 + (i % 3), 1); }
+    if (land.stream) for (let i = 0; i < 46; i++) { const x = X0 + ((hash(i) * 168 + time * (1.2 + hash(i, 2))) % 168), y = streamY(x) + (hash(i, 3) - 0.5) * 4.4; g.fillStyle = i % 3 ? '#9fdcf6' : '#ffffff'; g.fillRect(Math.round(x * PM - ox), Math.round(upY(y, height(x, y)) - oy), 2 + (i % 3), 1); }
 
     type Item = { y: number; x?: number; m?: Man; t?: Thing; p?: Fx['puffs'][0]; f?: Fallen };
     const all: Item[] = this.things.map((t) => ({ y: t.y, t }));

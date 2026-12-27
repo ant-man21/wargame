@@ -2,9 +2,13 @@
 
 A war game for your phone. You command 500 to 1,000 soldiers with your fingers, against more of them. Feudal Japan for now, drawn like a woodblock print.
 
-**This version is one test battle, Hold the hill.** You have one big block of spears, two units of samurai, two of archers and one of cavalry. Fight an army your own size, or a bigger one that comes in two waves. You have the high ground.
+**A run is five battles and then the castle.** It starts far off on the skyline and gets closer with every win. The maps are made up fresh each time: a meadow, two bridges, a hill, a forest ambush, a village, a night raid, a snowy pass. The men you lose stay lost, though most of the wounded come back.
 
-![Orders from above, and watching from the field](docs/battle.jpg)
+Between battles you make camp. Three people come to the fire with an offer, such as farmers with spears, traders with guns or a healer, and you can take one. You also decide how your men are split: 300 spears can be one big block, three units, or anything between, up to nine units in all.
+
+You can also play **one battle** on any of the maps, at 500 or 1,000 men, even or outnumbered.
+
+![Camp, orders from above, watching from the field, and the castle](docs/battle.jpg)
 
 ## How to play
 - **Orders** is the view from above. It all works with one finger. Tap a unit, or slide along the cards for several, then **draw a line**: they form up on it. Spears, samurai and guns take the front, horses the ends, archers stand behind.
@@ -23,6 +27,6 @@ npm install
 npm run dev            # to play
 npm run build          # makes dist/index.html, the whole game in one file
 npm run test:smoke     # plays the build on emulated phones
-npm run odds           # how often scripted players win
+npm run odds           # how far scripted players get
 ```
 On a computer: space pauses, `a` picks everyone, `v` switches views, Escape lets go. `?look=pixel` opens the parked pixel version.

@@ -15,19 +15,24 @@ Phone war game. Vite + TypeScript, no runtime dependencies, all art drawn in cod
 - They worry about screen space: keep buttons few and the field clear.
 - **They play with one finger.** Everything has to work that way; two fingers are only a shortcut. In the first version they lost badly at 500 men, did better at 1,000, and upset their own orders by accident. They asked for a way to deselect, an even fight, and for their play to be recorded so the game can be tuned from it. In their first recorded battle they tapped a unit and then the ground, expecting it to go there, so that's a move now. They start by tapping several units on the field, so taps add up; a second tap drops one.
 - After two even fights at 500 men with nine units (both lost, the second one close) they said that's about the most they can control, and wondered if that's limiting. So nine units is the limit: an army gets stronger by better or bigger units and reserves, not by more to command.
-- They chose their own army: one massive unit of spears, two of swords, two of archers, one of cavalry (`YOURS`). No guns and no general. The enemy still has the first army (`MATCH`), and `NINE` keeps it for comparing.
+- They chose their own army: one massive unit of spears, two of swords, two of archers, one of cavalry (`first` in `run.ts`). No guns and no general. With it they won their first battle, by holding the line with the one big block, and said the controls are fine.
+- Then they asked for v0.1: before a battle you make your units yourself (300 spears as three units, or one, or one with 50 on the flanks). The castle starts far away and comes closer after each win. Every map is different, made up fresh. Battles that aren't alike, and easy to add more. Camp art. The decisions can stay simple for now.
+- They liked the battle maps and the units, but not the first camp, which was made of the battle's 3D figures: "Need better art". So camp is painted, not built. The castle must stand on its hill, not hang over the edge.
 
 ## Status
-v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men, even or outnumbered. The controls were reworked after the owner's first go; waiting for their next battles. Next is v0.1: about five battles, then a siege, with something happening in between.
+v0.1: a run of five battles and the castle, with camp between them, and any battle by itself at 500 or 1,000 men. Waiting for the owner's first runs. Later: holding a hill or fort for as long as you can, more kinds of battle, other campaigns.
 
 ## Files (src/)
 | File | Role |
 |---|---|
 | `sim.ts` | The battle, no DOM: every man, formations, blows, shots, nerve. Stepped by `step(STEP)`. `PACE` sets how long fights last. |
 | `units.ts` | Numbers for each role: spear, sword, bow, gun, horse, general, giant. No names in here. |
-| `campaign.ts` | What a campaign is: names, armies, looks, words. `JAPAN` is the only one. |
-| `armies.ts`, `land.ts` | Who turns up and how good they are; hills, stream, woods and props. |
-| `captain.ts` | The computer's general. Gives the same orders you can. |
+| `campaign.ts` | What a campaign is: names, looks, words. `JAPAN` is the only one. |
+| `run.ts` | A run: the army and what you do to it (split, join, share out), the offers, what a win brings, where units stand at first. `MIGHT` and `GRADE` are how many wait at each step and how good they are. |
+| `battles.ts` | The battles: who's there, where, when they turn up, what wins it (`rout`, `hold` for a time, `take` a place). `weight` is the one number to tune each by. |
+| `places.ts`, `land.ts` | A recipe for each kind of map, and what a map is: hills, stream, road, gaps, wall, season. `NEARER` is how close the castle is at each step. |
+| `camp.ts` | The camp's buttons and its two sheets: offers, and your army. |
+| `captain.ts` | The computer's general. Gives the same orders you can. Units with a `post` guard it until you come close or enough of them have fallen. |
 | `orders.ts` | Turns a drawn line into a place for each unit, by role. |
 | `touch.ts` | Fingers into tap, draw and move. |
 | `overlay.ts` | Flags, the line under your finger, outlines of where units will stand. |
@@ -37,6 +42,8 @@ v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men, even or outn
 | `looks/look.ts` | How a man holds himself at any moment (`pose`), shared by all looks. |
 | `looks/gl.ts` | WebGL2 renderer. A look is a `Style`: colours, `ink`, `night`. `yokai` and `diorama` still work (`?look=yokai`). |
 | `looks/models.ts` | Figures and scenery from simple round shapes. `PART` numbers say what the shader moves; `Cast` is who wears the armour. |
+| `looks/scene.ts` | The painted camp, also behind the menu: one still canvas, and one on top for the fire, people and whatever drifts. `MOODS` has one evening for each step. |
+| `looks/people.ts`, `looks/brush.ts` | Everybody and everything in camp (`GUESTS` has one visitor for each offer), and the brush that draws them: flat colour, a line that swells and thins, patterns cut in. |
 | `looks/pixel.ts` | The parked pixel look (`?look=pixel`). |
 | `looks/fx.ts` | Smoke, dust, sparks, sword strokes, petals. |
 
@@ -50,9 +57,15 @@ v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men, even or outn
 - Men are drawn 1.5 times life size so a phone can show them. Far away they use a simpler mesh.
 - The battle steps 30 times a second and drawing glides between steps, which is what keeps slow motion smooth.
 - A bigger army is bigger units, not more of them: nine is what a thumb can command.
-- `streamY` and `roadX` exist twice, in `land.ts` and as shader code in `GLSL_LAND`. Change both.
+- `streamY` and `roadX` exist twice, in `land.ts` and as shader code in `GLSL_LAND`. Change both. The shader gets each map's numbers as uniforms.
+- **To add a battle**: a recipe in `places.ts` and an entry in `BATTLES`. The run, the list and the tests pick it up. **To add an offer**: an entry in `OFFERS` and a visitor of the same name in `GUESTS`.
+- The castle on the skyline stands on a hill that's part of the ground (added in `place`), so nothing can hang in the air. The camp's castle is a separate drawing, `keep` in `scene.ts`.
+- The same seed always makes the same map. Losing a battle in a run lets you fight it again, with the same army on the same map.
+- Six tenths of the fallen get up again after a win, and 50 men join (`MEND`, `JOIN`).
+- The run is kept in the browser (`wargame.run`), so closing the page doesn't lose it.
+- A finger that lands outside `button, summary, claude-share, .sheet, #sheet` never becomes a click (`touch.ts`), which is what stops iPhones zooming. Add anything new that you press or scroll to that list.
 - The woodblock outline is a second, slightly bigger, inside-out copy of each figure. Its smoke is drawn twice, all ink first, then all white, so puffs merge into one cloud.
-- If a phone drops under 45 pictures a second, `steady` in `main.ts` tries a plain picture for two seconds. If that's no faster the phone is holding it back (the owner's sits at 30), so the picture stays sharp. If it is, the picture gets softer a step at a time. The pause box shows the speed.
+- If a phone drops under 45 pictures a second, `steady` in `main.ts` tries a plain picture for two seconds. If that's no faster the phone is holding it back (the owner's sits at 30), so the picture stays sharp. If it is, the picture gets softer a step at a time, and goes back to sharp for good if a step doesn't help. The pause box shows the speed.
 - A new order in the middle of a fight makes a unit push past whoever is in the way for three seconds (`free`). Don't give that to riders all the time: the computer's cavalry then wins the battle by itself.
 - Spears told to stay make a wall by themselves when an enemy comes within 24 m, so they have no skill button. Attacking or moving drops it. The owner's recorded battles were lost mostly by sending the spears down the hill.
 - The sky is drawn after everything solid, so from above it costs nothing. Phones are held back by filling the picture (the owner's: 26 to 49 pictures a second, only 6 ms of it our code).
@@ -60,7 +73,7 @@ v0: one battle you can play ("Hold the hill"), at 500 or 1,000 men, even or outn
 - Imports end in `.ts` so Node can run the scripts directly.
 
 ## Checks
-- `npm run build && npm run test:smoke`: the last line must be `SMOKE OK`. `npm run test:smoke -- upright` runs one shape. `SHOTS=dir` saves screenshots; it's much slower. Look at both views, upright and sideways, for anything visual.
-- `npm run odds` after touching the battle (add `even` for the fair fight, `nine` for the first army). Outnumbered at 500 with the owner's army: doing nothing or charging everybody always loses, `plan` won 3 of 6, `one` 3 of 6. Even: `owner` fights the way the owner did in their recorded battles (whoever is near an enemy attacks it) and won 2 of 19, or 0 of 20 with the first army; the same with the spears left standing won 7 of 19; `one` (hold, then one order every five seconds sending swords and horses at whoever is fighting your men) won all 11; doing nothing won 3 of 11, which is a bit much. Three battles tell you almost nothing: run a dozen. Split it to go faster: `node scripts/odds.ts 6 plan 1 0`, `node scripts/odds.ts 6 plan 1 6` side by side.
-- To see how the owner's battles went: `db_list` or `db_query` on the artifact "Hold the hill: test battle" (slug `a287a3df-82d2-4ced-9baf-ad357608ae94`), collection `battles`. Each log line starts with seconds since the field came up, then seconds of battle. Lines with `=` show every unit every 5 seconds as `name:men, order's first letter (! is running), enemy's number, * fighting, @where, ~nerve`. Save the list with `as_file` and run `node scripts/notes.ts <file>` for a summary: orders, misses, idle units, who ran. **Updating the artifact reloads the page and ends a battle being played**: list the newest battle first, and wait if it's `unfinished` and was saved in the last few minutes. Bump `VERSION` in `record.ts` when the rules or controls change.
+- `npm run build && npm run test:smoke`: the last line must be `SMOKE OK`. `npm run test:smoke -- upright` runs one shape; `run` and `runwide` play a whole run instead of one battle. `SHOTS=dir` saves screenshots; it's much slower. Look at both views, upright and sideways, for anything visual.
+- `npm run odds` after touching the battle. `node scripts/odds.ts run 6 one 0` plays six runs, `node scripts/odds.ts village 6 one 0 3` one battle six times as the fourth of a run, `all` every battle. `one` is a careful player with one finger (hold, then an order every five seconds), `stand` plays the way the owner does now, `owner` the way they did at first. `whole` never splits the spears. Three battles tell you almost nothing: run a dozen, split over the processors with a different first seed (`run 6 one 0`, `run 6 one 6`). Last measured, without fighting a lost battle again: `one` won 3.5 battles a run and took the castle in 4 of 18; `stand` won 2 battles a run and never got there. The castle by itself: `one` 2 of 5, `stand` 3 of 5.
+- To see how the owner's battles went: `db_list` or `db_query` on the artifact "Hold the hill: test battle" (slug `a287a3df-82d2-4ced-9baf-ad357608ae94`), collection `battles`. Each log line starts with seconds since the field came up, then seconds of battle. Lines with `=` show every unit every 5 seconds as `name:men, order's first letter (! is running), enemy's number, * fighting, @where, ~nerve`. Save the list with `as_file` and run `node scripts/notes.ts <file>` for a summary: which map and army, what they took, orders, misses, idle units, who ran. **Updating the artifact reloads the page and ends a battle being played**: list the newest battle first, and wait if it's `unfinished` and was saved in the last few minutes. Bump `VERSION` in `record.ts` when the rules or controls change.
 - The container has no graphics card, so it can't tell you how fast this runs on a phone: ask the owner for the number in the pause box.

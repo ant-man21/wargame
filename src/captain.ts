@@ -1,6 +1,7 @@
 // The computer's general. Thinks once in a while and gives the same orders you can.
 import type { Side, Sim, Unit } from './sim.ts';
 import { STATS, shoots } from './units.ts';
+import { land } from './land.ts';
 import { dist } from './util.ts';
 
 const at = (u: Unit) => ({ x: u.cx, y: u.cy });
@@ -25,6 +26,12 @@ export class Captain {
 
     for (const u of mine) {
       if (u.wave === 2 && !this.second && away(u) > 26) continue;
+      if (u.post) { // stays where it was put, until you're upon it or it has taken enough of your arrows
+        const in_ = land.wall === null ? foes : foes.filter((f) => f.cy > land.wall! - 3), close = Math.min(99, ...in_.map((f) => dist(at(f), at(u)) - f.r));
+        if (close > (shoots(u.kind) ? 9 : u.kind === 'horse' ? 34 : 19) && u.contact < 0.05 && u.men.length > u.total * (land.wall === null ? 0.72 : 0.5)) continue;
+        u.post = false; this.stage.set(u, u.kind === 'horse' ? 2 : 1);
+      }
+      if (u.rush && !this.stage.has(u)) this.stage.set(u, u.kind === 'horse' ? 2 : 1);
       const near = away(u), stage = this.stage.get(u) ?? 0, s = STATS[u.kind];
       if (u.kind === 'general') { // stays behind the fight, and comes when it's the last or cornered
         if (mine.length <= 2 || near < 16) this.go(u, this.pick(u, foes, busy));

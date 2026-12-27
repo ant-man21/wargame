@@ -2,7 +2,8 @@
 import pixelFont from '@fontsource/pixelify-sans/files/pixelify-sans-latin-600-normal.woff2?inline';
 import digitFont from '@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2?inline';
 import antiqueFont from '@fontsource/zen-antique/files/zen-antique-latin-400-normal.woff2?inline';
-import { heads, swell } from './armies.ts';
+import { BATTLES, battle } from './battles.ts';
+import { Camp, tonight } from './camp.ts';
 import { JAPAN, LOOKS, type LookId } from './campaign.ts';
 import { Captain } from './captain.ts';
 import { $, Hud } from './hud.ts';
@@ -10,15 +11,19 @@ import { GLLook, STYLES } from './looks/gl.ts';
 import { Fx } from './looks/fx.ts';
 import type { Cam, Look } from './looks/look.ts';
 import { PixelLook } from './looks/pixel.ts';
+import { Scene } from './looks/scene.ts';
 import { drawn, inField, routes } from './orders.ts';
 import { Overlay, type Plan } from './overlay.ts';
 import { Record, called, names } from './record.ts';
-import { LINE, STEP, Sim, type Told, type Unit } from './sim.ts';
+import type { PlaceId } from './places.ts';
+import { type Run, type Squad, begin, field, first, men, roll, single, won } from './run.ts';
+import { STEP, type Sim, type Told, type Unit } from './sim.ts';
+import { land } from './land.ts';
 import { listen } from './touch.ts';
 import { type Pt, clamp, dist, lerp } from './util.ts';
 
 // Pixelify's 2 and 5 look alike when small, so its numbers come from Silkscreen
-for (const [name, url, unicodeRange] of [['Pixelify', pixelFont, 'U+20-2B,U+2D-2F,U+3A-FFFF'], ['Pixelify', digitFont, 'U+2C,U+30-39'], ['Antique', antiqueFont, 'U+0-FFFF']]) { const f = new FontFace(name, `url(${url})`, { unicodeRange }); document.fonts.add(f); void f.load(); }
+for (const [name, url, unicodeRange] of [['Pixelify', pixelFont, 'U+20-2B,U+2D-2F,U+3A-FFFF'], ['Pixelify', digitFont, 'U+2C,U+30-39'], ['Antique', antiqueFont, 'U+0-FFFF']]) { const f = new FontFace(name, `url(${url})`, { unicodeRange }); document.fonts.add(f); void f.load().then(() => paint()); }
 const camp = JAPAN, scene = $('#scene'), over = new Overlay($<HTMLCanvasElement>('#over'));
 /** How slowly time goes while your finger draws, and while you have somebody picked. */
 const SLOW = 0.12, THINK = 0.35;
@@ -26,13 +31,18 @@ const SLOW = 0.12, THINK = 0.35;
 const SMUDGE = 8, REGRET = 12;
 const FAST = 45; // pictures a second we'd like at least
 
-type Mode = 'menu' | 'deploy' | 'fight' | 'over';
-let mode: Mode = 'menu', paused = false, size = 1, fair = true, seed = 1, sim: Sim, captain: Captain, fx: Fx, plan: Plan | null = null;
+type Mode = 'menu' | 'camp' | 'deploy' | 'fight' | 'over';
+let mode: Mode = 'menu', paused = false, size = 1, fair = true, sim: Sim, captain: Captain, fx: Fx, plan: Plan | null = null;
 let id: LookId = camp.looks[0], look: Look | null = null, W = 1, H = 1, time = 1, rate = 1, owed = 0, finger: [number, number] | null = null, shown = false;
 const looks: { gl?: GLLook; pixel?: PixelLook } = {};
 /** What you've already done once, so the hints can stop. */
 const did = { line: false, attack: false, watch: false };
-const theirs = () => swell(fair ? camp.match : camp.them, size);
+/** The run you're on, kept on this phone between visits. `solo` is a battle by itself, and `go` how often you've tried this one. */
+let run: Run | null = null, solo: { id: PlaceId; seed: number; army: Squad[] } | null = null, go = 0, where: PlaceId = 'meadow';
+const SAVED = 'wargame.run';
+const keep = () => { try { if (run) localStorage.setItem(SAVED, JSON.stringify(run)); else localStorage.removeItem(SAVED); } catch { /* private window: it lasts as long as the page does */ } };
+try { const r = JSON.parse(localStorage.getItem(SAVED) ?? 'null') as Run | null; if (r && Array.isArray(r.army) && r.army.length && r.road.every((id) => battle(id)) && r.step < r.road.length) run = r; } catch { /* nothing saved, or not one of ours */ }
+const fought = () => battle(solo ? solo.id : run!.road[run!.step]), dice = () => 1 + Math.floor(Math.random() * 9000);
 const notes = new Record(() => { $('#noted').hidden = !notes.works; kept(); });
 const note = (text: string) => notes.add(sim, text);
 const kept = () => { $('#kept').hidden = !window.claude; $('#kept').textContent = notes.works ? 'Saved for Claude to look at.' : 'This battle could not be saved for Claude.'; };
@@ -42,10 +52,16 @@ const kept = () => { $('#kept').hidden = !window.claude; $('#kept').textContent 
 const clear = (): [number, number] => [H > 480 ? 62 : 50, H > 480 ? 128 : 66];
 const widest = () => (H > W ? 122 : 134), closest = () => (id === 'pixel' ? 33 : watching ? 11 : 24);
 const plain = (): Cam => { // your army just above the buttons, and as much of the field as fits
-  const span = H > W ? 104 : 116, m = span / Math.min(W, H); return { x: 0, y: id === 'pixel' ? -22 : -79 + (H / 2 - clear()[1]) * m, span, tilt: id === 'pixel' ? 0 : 1 };
+  const span = H > W ? 104 : 116, m = span / Math.min(W, H); const low = Math.min(-79, ...sim.units.filter((u) => u.side === 0).map((u) => u.cy - u.r - 2)); return { x: 0, y: id === 'pixel' ? -22 : low + (H / 2 - clear()[1]) * m, span, tilt: id === 'pixel' ? 0 : 1 };
 };
+/** The painted camp, behind the menu too. */
+const painted = new Scene(), indoors = () => mode === 'menu' || mode === 'camp';
+function paint(): void { if (!indoors()) return; const who = tonight(run ?? begin(3), land.season); const card = $(mode === 'camp' ? '#next' : '#menu > div').getBoundingClientRect(); painted.show(mode === 'menu' ? { ...who, guests: [], joined: null } : who, W, H, devicePixelRatio || 1, H > W ? [clamp(H - card.top, 0, H * 0.6), 0, 0] : [0, clamp(W - card.left, 0, W * 0.5), card.top < H * 0.4 ? 1 : 0]); if (mode === 'camp') tent.tags(painted, W); }
+const hang = () => scene.replaceChildren(...(indoors() ? [painted.box] : look ? [look.canvas] : []));
+let intro = 0;
 const cam: Cam = { x: 0, y: -36, span: 46, tilt: 0 }; let goal: Partial<Cam> | null = null, watching = true, map: Cam = { ...cam };
 /** While you watch, the camera looks for the fighting by itself until you move it. */
+let flags = 3; // picture points for each point on the page, for the flags and lines
 let led = true, scene_: Unit | null = null, since = 0;
 function watch(on: boolean, at?: Unit): void {
   if (on === watching && !at) return;
@@ -63,7 +79,7 @@ function lead(dt: number): void {
   const wide = (close || won ? 23 : 36) * (size > 1 ? 1.25 : 1);
   cam.x = lerp(cam.x, close ? (u.cx + foe.cx) / 2 : u.cx, k); cam.y = lerp(cam.y, (close ? (u.cy + foe.cy) / 2 : u.cy) - 2, k); cam.span = Math.exp(lerp(Math.log(cam.span), Math.log(wide), k)); cam.tilt = lerp(cam.tilt, 0, 1 - Math.exp(-dt * 3));
 }
-function resize(): void { W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, 3); over.resize(W, H, d); look?.resize(W, H, d); }
+function resize(): void { W = innerWidth; H = innerHeight; const d = Math.min(devicePixelRatio || 1, 3); over.resize(W, H, Math.min(d, flags)); look?.resize(W, H, d); paint(); }
 
 function show(next: LookId): void {
   id = next; document.body.dataset.look = id; let ok = true;
@@ -72,38 +88,74 @@ function show(next: LookId): void {
     else { const g = (looks.gl ??= new GLLook(STYLES.print)); g.st = STYLES[id]; g.cast = ['samurai', id === 'yokai' ? 'bones' : 'samurai']; look = g; }
   } catch (e) { console.error(e); ok = false; look = null; }
   $('#sorry').hidden = ok;
-  scene.replaceChildren(...(look ? [look.canvas] : [])); over.id = hud.id = id; if (look) over.look = look;
+  hang(); over.id = hud.id = id; if (look) over.look = look;
   resize(); cam.span = clamp(cam.span, closest(), widest());
   document.querySelectorAll<HTMLButtonElement>('#looks button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
-  if (sim) { hud.deal(sim); refresh(); }
+  if (sim && (mode === 'fight' || mode === 'deploy')) { hud.deal(sim); refresh(); }
 }
 
 // ---- a battle from start to end
-function set(): void {
+/** Whatever you're looking at starts afresh. */
+function clean(): void { undo = []; fx = new Fx(id === 'yokai' ? 'wisp' : 'petal'); hud.picked.clear(); plan = null; owed = 0; rate = 1; shown = false; paused = false; goal = null; intro = 0; called_ = 0; hud.deal(sim); }
+/** Both armies on the field. `same`: the map stays as it is, only your units have changed. */
+function set(same = false): void {
   if (mode === 'fight') { note('left'); notes.save(); }
-  sim = new Sim(swell(camp.you, size), theirs(), seed++); undo = []; captain = new Captain(sim, 1); fx = new Fx(id === 'yokai' ? 'wisp' : 'petal');
-  hud.picked.clear(); plan = null; owed = 0; rate = 1; shown = false; paused = false; hud.deal(sim); goal = null;
-  refresh();
+  sim = solo ? single(solo.id, solo.seed, size, fair, solo.army, same) : field(run!, go, same); captain = new Captain(sim, 1); clean(); refresh();
 }
-function to(next: Mode): void {
-  mode = next; document.body.dataset.mode = mode; $('#menu').hidden = mode !== 'menu'; $('#end').hidden = true; $('#paused').hidden = !paused;
-  if (mode === 'menu') { Object.assign(cam, { x: 0, y: -36, span: 46, tilt: 0 }); watching = true; led = false; document.body.dataset.view = 'watch'; }
-  if (mode === 'deploy') { map = plain(); watching = true; watch(false); notes.start({ men: size * 500, odds: fair ? 'even' : 'outnumbered', seed: seed - 1, screen: `${W}x${H}` }); }
+function to(next_: Mode): void {
+  const was = mode; mode = next_; document.body.dataset.mode = mode; for (const [q, on] of [['#menu', mode === 'menu'], ['#pick', false], ['#end', false], ['#camp', mode === 'camp'], ['#title', false], ['#paused', paused]] as const) $(q).hidden = !on;
+  if (mode === 'menu' || mode === 'camp') {
+    if (was === 'fight') { note('left'); notes.save(); }
+    solo = null; sim = field(run ?? begin(3)); clean(); watching = true; led = false; document.body.dataset.view = 'watch';
+    if (mode === 'camp') tent.open(run!); else { $('#go').hidden = !run; $('#new').className = run ? 'plain' : 'big'; $('#new').textContent = run ? 'Start again' : 'Set out'; if (run) $('#go').textContent = `Go on: ${men(run)} men, ${run.step} won`; }
+    paint();
+  }
+  hang();
+  if (mode === 'deploy') {
+    const b = fought(); map = plain(); watching = true; led = false; document.body.dataset.view = 'watch'; Object.assign(cam, { x: 6, y: land.line - 26, span: H > W ? 40 : 46, tilt: 0 }); goal = null; intro = 3.4;
+    $('#title small').textContent = b.task; $('#title h2').textContent = b.name; $('#title p').textContent = b.brief; $('#title').hidden = false;
+    notes.start({ men: sim.count(0), foes: sim.count(1) + sim.later.reduce((n, m) => n + (m.men ?? 0), 0), place: b.id, goal: b.goal().kind, odds: solo ? (fair ? 'even' : 'outnumbered') : `run, battle ${run!.step + 1}`, seed: solo ? solo.seed : run!.seed, go, army: roll(solo ? solo.army : run!.army), took: solo ? '' : run!.took.join(' '), season: land.season, screen: `${W}x${H}` });
+  }
   if (mode === 'over') { watch(true); led = true; }
   refresh(); tell();
 }
+/** The low look over your men's heads is over: up to the orders. */
+function ready(): void { intro = 0; $('#title').hidden = true; watch(false); tell(); }
+const row = (list: [string, string][]) => $('#told').replaceChildren(...list.map(([a, b]) => { const p = document.createElement('p'), s = document.createElement('b'); p.textContent = a; s.textContent = b; p.append(s); return p; }));
 function finish(): void {
-  shown = true; const won = sim.winner === 0, mine = sim.units.filter((u) => u.side === 0), best = mine.reduce((a, b) => (b.kills > a.kills ? b : a)), min = Math.floor(sim.ended / 60), sec = String(Math.floor(sim.ended % 60)).padStart(2, '0');
-  $('#end h2').textContent = won ? camp.words.won : camp.words.lost; $('#end').dataset.won = String(won);
-  const beaten = heads(theirs()) - sim.units.reduce((n, u) => n + (u.side && u.state === 'ok' ? u.men.length : 0), 0);
-  $('#told').replaceChildren(...[['Your men left', `${sim.units.reduce((n, u) => n + (u.side ? 0 : u.men.length), 0)} of ${mine.reduce((n, u) => n + u.total, 0)}`], ['Enemies killed or driven off', String(beaten)], ['Most kills', `${camp.unit[best.kind]}, ${best.kills}`], ['It took', `${min}:${sec}`]].map(([a, b]) => { const p = document.createElement('p'), s = document.createElement('b'); p.textContent = a; s.textContent = b; p.append(s); return p; }));
-  $('#end').hidden = false; kept();
+  shown = true; const win = sim.winner === 0, mine = sim.units.filter((u) => u.side === 0), best = mine.reduce((a, b) => (b.kills > a.kills ? b : a)), min = Math.floor(sim.ended / 60), sec = String(Math.floor(sim.ended % 60)).padStart(2, '0');
+  const left = mine.reduce((n, u) => n + u.men.length, 0), all = mine.reduce((n, u) => n + u.total, 0), dead = sim.units.reduce((n, u) => n + (u.side ? u.total - u.men.length : 0), 0), b = fought();
+  const list: [string, string][] = [['Your men left', `${left} of ${all}`], ['Enemies killed', String(dead)], ['Most kills', `${camp.unit[best.kind]}, ${best.kills}`], ['It took', `${min}:${sec}`]];
+  let title = win ? 'You won' : 'You lost', again = 'Fight again', other = 'Another battle';
+  if (!solo && run) {
+    if (win) {
+      won(run, sim); go = 0; const last = run.step === run.road.length;
+      if (last) { title = camp.words.end; list.splice(0, list.length, ['Men who saw it', `${men(run)}`], ['Men you lost on the way', String(run.lost)], ['Enemies killed', String(run.killed)], ['It took', `${run.road.length} battles`]); run = null; again = 'Set out again'; other = 'Back to the start'; }
+      else { list.push(['Your army now', `${men(run)} men`]); again = 'Make camp'; other = ''; }
+      keep();
+    } else { again = 'Fight it again'; other = 'Give up the road'; }
+  }
+  $('#end h2').textContent = title; $('#end').dataset.won = String(win); $('#end .why').textContent = win ? (!solo && run ? 'The wounded are back on their feet, others have joined, and the castle is nearer.' : '') : `${b.name} is theirs.`; $('#end .why').hidden = !$('#end .why').textContent;
+  row(list); $('#again').textContent = again; $('#change').textContent = other; $('#change').hidden = !other; $('#end').hidden = false; kept();
 }
-function pause(on: boolean): void { if (mode !== 'fight' && mode !== 'deploy') return; if (on !== paused) { note(on ? `pause ${Math.round(fps)}fps` : 'go on'); if (on) notes.save(); }
+function pause(on: boolean): void { if ((mode !== 'fight' && mode !== 'deploy') || (on && intro > 0)) return; if (on !== paused) { note(on ? `pause ${Math.round(fps)}fps` : 'go on'); if (on) notes.save(); }
   paused = on; $('#paused').hidden = !on; $('#pace').textContent = `${LOOKS[id]} runs at ${Math.round(fps)} pictures a second here.`; }
+/** What wins it, and how far along you are. */
+function task(): void {
+  const g = sim.goal, e = $('#task'); let s = '';
+  if (mode === 'fight' && sim.winner === null) {
+    if (g.kind === 'hold') { const t = Math.max(0, Math.ceil(g.secs - sim.time)); s = `Dawn in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+    else if (g.kind === 'take') s = sim.taken > 0.1 ? `Hold it: ${Math.ceil(g.secs - sim.taken)}` : fought().task;
+    else if (sim.time < 7) s = fought().task;
+  }
+  if (e.textContent !== s) e.textContent = s; e.hidden = !s;
+}
+/** Said large, for a few seconds. */
+let called_ = 0;
+function shout(text: string): void { const e = $('#shout'); e.hidden = true; void e.offsetWidth; e.textContent = text; e.hidden = false; called_ = 3.6; note(`shout ${text}`); }
 /** One line of help until you've done the thing once. */
 function tell(): void {
-  let s = ''; const has = hud.picked.size > 0;
+  let s = ''; const has = hud.picked.size > 0; if (intro > 0) { hud.hint(''); return; }
   if (mode === 'deploy') s = !did.line ? (has ? 'Draw a line on the field: they form up on it' : 'Slide along the cards to pick your men') : 'Ready? The enemy waits for you';
   else if (mode === 'fight') s = plan ? 'Slide back down here to cancel' : !did.attack ? (has ? 'Now tap an enemy, or where to go' : 'Tap one of your units') : !did.watch && !has ? 'Tap Watch to see it from the field' : '';
   hud.hint(s);
@@ -111,7 +163,7 @@ function tell(): void {
 
 // ---- orders. Giving one lets go of the men, so the next touch can't upset it, and for a while it can be taken back
 let undo: { was: [Unit, Told][]; at: number }[] = [], clock = 0;
-const refresh = () => hud.update(sim, mode !== 'fight', undo.length > 0 && (mode === 'deploy' || (mode === 'fight' && clock - undo[undo.length - 1].at < REGRET)));
+const refresh = () => { hud.update(sim, mode !== 'fight', undo.length > 0 && (mode === 'deploy' || (mode === 'fight' && clock - undo[undo.length - 1].at < REGRET))); task(); };
 const mine = () => sim.standing(0), foes = () => sim.standing(1), deploying = () => mode === 'deploy';
 const changed = () => { for (const u of hud.picked) if (u.state !== 'ok') hud.picked.delete(u); refresh(); tell(); };
 function order(units: Unit[], text: string, give: () => void): void {
@@ -125,6 +177,7 @@ const hud = new Hud(camp, {
   look: (u) => { if (u.men.length) goal = { x: u.cx, y: u.cy, span: Math.min(cam.span, 60) }; },
   skill: (k) => { const us = [...hud.picked].filter((u) => u.kind === k); if (!us.map((u) => sim.skill(u)).some(Boolean)) { note(`skill not ready ${k}`); return; } note(`skill ${k} ${names(us)}`); hud.picked.clear(); changed(); },
   stop: () => order([...hud.picked], 'halt', () => { for (const u of hud.picked) sim.hold(u); }), begin: () => { sim.deploy = false; hud.picked.clear(); undo = []; note('begin'); to('fight'); changed(); },
+  units: () => { note('units'); tent.army(solo ?? run!, () => { keep(); set(true); note(`army ${roll((solo ?? run!).army)}`); cam.tilt = id === 'pixel' ? 0 : 1; tell(); }); },
   watch: () => { did.watch = true; note('watch'); watch(true); changed(); },
   undo: () => { const last = undo.pop(); if (!last) return; for (const [u, was] of last.was) sim.untell(u, was); if (undo.length) undo[undo.length - 1].at = clock; note(`undo ${names(last.was.map(([u]) => u))}`); changed(); },
 });
@@ -137,6 +190,8 @@ function under(x: number, y: number): Unit | null {
 }
 let tapped = -9, moved = -9;
 function tap(x: number, y: number): void {
+  if (intro > 0) { ready(); return; }
+  if (mode === 'camp') { tent.touch(painted, x, y); return; }
   if ((mode !== 'fight' && mode !== 'deploy') || !look) return;
   const at = `${Math.round(x)},${Math.round(y)}`;
   if (watching) { const u = over.flag(x, y, 0) ?? over.men(look.pick(x, y), mine()); if (u) { note(`tap ${at} from watching, pick ${called(u)}`); hud.picked.add(u); watch(false, u); changed(); } return; }
@@ -154,10 +209,10 @@ function tap(x: number, y: number): void {
 function follow(x: number, y: number): void {
   if (!plan || !look) return;
   const p = inField(look.pick(x, y)), last = plan.path[plan.path.length - 1];
-  if (deploying()) p.y = Math.min(p.y, LINE);
+  if (deploying()) p.y = Math.min(p.y, land.line);
   if (last && dist(last, p) < 1.4) return;
   plan.path.push(p);
-  if (plan.kind === 'line') { plan.spots = drawn([...hud.picked], plan.path, foes()); if (deploying()) for (const s of plan.spots) s.y = Math.min(s.y, LINE); } else plan.foe = enemy(x, y);
+  if (plan.kind === 'line') { plan.spots = drawn([...hud.picked], plan.path, foes()); if (deploying()) for (const s of plan.spots) s.y = Math.min(s.y, land.line); } else plan.foe = enemy(x, y);
 }
 let down: [number, number] = [0, 0], zoomed = false;
 listen($('#over'), {
@@ -185,7 +240,7 @@ listen($('#over'), {
   },
   tap,
   move(x0, y0, x1, y1, zoom) {
-    if (!look || mode === 'menu') return;
+    if (!look || mode === 'menu' || mode === 'camp' || intro > 0) return;
     led = false; if (clock - moved > 0.6 || zoom !== 1 !== zoomed) { zoomed = zoom !== 1; note(zoomed ? 'zoom' : `move the ${watching ? 'camera' : 'map'}`); } moved = clock;
     const a = look.pick(x0, y0), b = look.pick(x1, y1), most = cam.span * 0.12; goal = null;
     cam.x += clamp(a.x - b.x, -most, most); cam.y += clamp(a.y - b.y, -most, most);
@@ -195,39 +250,53 @@ listen($('#over'), {
 });
 
 // ---- buttons
-$('#menu h1').textContent = camp.words.title; const story = () => { $('#story').textContent = fair ? camp.words.fair : camp.words.story; }; story();
+$('#menu h1').textContent = camp.words.title; $('#story').textContent = camp.words.story;
 const wish = new URLSearchParams(location.search).get('look') as LookId | null;
 hud.looks(wish && LOOKS[wish] && !camp.looks.includes(wish) ? [...camp.looks, wish] : camp.looks, id, show);
-document.querySelectorAll<HTMLButtonElement>('#size button').forEach((b) => b.addEventListener('click', () => { size = +b.dataset.k!; document.querySelectorAll('#size button').forEach((o) => o.setAttribute('aria-pressed', String(o === b))); set(); }));
-document.querySelectorAll<HTMLButtonElement>('#fair button').forEach((b) => b.addEventListener('click', () => { fair = b.dataset.fair === '1'; document.querySelectorAll('#fair button').forEach((o) => o.setAttribute('aria-pressed', String(o === b))); story(); set(); }));
-$('#play').addEventListener('click', () => { set(); to('deploy'); });
-$('#again').addEventListener('click', () => { set(); to('deploy'); });
-$('#change').addEventListener('click', () => { set(); to('menu'); });
-$('#quit').addEventListener('click', () => { set(); to('menu'); });
+const tent = new Camp(camp, { march: () => { keep(); set(); to('deploy'); }, leave: () => to('menu'), took: (r) => { keep(); tent.open(r); paint(); } });
+const one = <T,>(box: string, read: (b: HTMLButtonElement) => T, put: (v: T) => void) => document.querySelectorAll<HTMLButtonElement>(`${box} button`).forEach((b) => b.addEventListener('click', () => { put(read(b)); document.querySelectorAll(`${box} button`).forEach((o) => o.setAttribute('aria-pressed', String(o === b))); }));
+$('#places').replaceChildren(...BATTLES.map((q) => { const b = document.createElement('button'); b.textContent = q.name; b.dataset.id = q.id; b.setAttribute('aria-pressed', String(q.id === where)); return b; }));
+one('#places', (b) => b.dataset.id as PlaceId, (v) => { where = v; }); one('#size', (b) => +b.dataset.k!, (v) => { size = v; }); one('#fair', (b) => b.dataset.fair === '1', (v) => { fair = v; });
+const alone = () => { solo = { id: where, seed: dice(), army: first(size) }; go = 0; set(); to('deploy'); }, setOut = () => { run = begin(dice()); go = 0; keep(); to('camp'); };
+$('#go').addEventListener('click', () => { go = 0; to('camp'); });
+$('#new').addEventListener('click', () => { const b = $('#new'); if (run && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Lose this run and start again?'; setTimeout(() => { b.dataset.sure = ''; if (mode === 'menu' && run) b.textContent = 'Start again'; }, 3500); return; } b.dataset.sure = ''; setOut(); });
+$('#one').addEventListener('click', () => { $('#menu').hidden = true; $('#pick').hidden = false; }); $('#back').addEventListener('click', () => { $('#menu').hidden = false; $('#pick').hidden = true; });
+$('#play').addEventListener('click', alone);
+$('#again').addEventListener('click', () => { if (solo) { go++; solo.seed++; set(); to('deploy'); } else if (!run) setOut(); else if (sim.winner === 0) to('camp'); else { go++; set(); to('deploy'); } });
+$('#change').addEventListener('click', () => { const alone_ = !!solo; if (!solo && run && sim.winner !== 0) { run = null; keep(); } to('menu'); if (alone_) $('#one').click(); });
+$('#quit').addEventListener('click', () => { paused = false; go++; to(solo ? 'menu' : 'camp'); });
 $('#pause').addEventListener('click', () => pause(!paused)); $('#resume').addEventListener('click', () => pause(false));
 $('#orders').addEventListener('click', () => { note('orders'); watch(false); changed(); });
 addEventListener('resize', resize);
 addEventListener('keydown', (e) => { if (e.key === ' ') { e.preventDefault(); pause(!paused); } else if (e.key === 'a') { for (const u of mine()) hud.picked.add(u); changed(); } else if (e.key === 'Escape') none('deselect'); else if (e.key === 'v' && mode === 'fight') { watch(!watching); changed(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
 
-show(wish && LOOKS[wish] ? wish : id); set(); to('menu');
+sim = field(run ?? begin(3)); clean(); show(wish && LOOKS[wish] ? wish : id); to('menu');
 
 // ---- the clock
 /** Keeps the picture smooth. A phone that can't keep up gets a softer one instead of a slower one. But phones saving power
  *  stop at 30 whatever we draw, so first we find out whether a plain picture is any faster. If not, it stays sharp. */
-const speed = { n: 0, t: 0, best: 0, was: 0, probe: false, known: false };
+const speed = { n: 0, t: 0, best: 0, was: 0, probe: false, known: false, done: false, back: null as null | { sharp: number; plain: boolean } };
 function steady(real: number): void {
-  const g = looks.gl; if (!g || look !== g || count < 60 || every > 1 || real > 0.5) return;
+  const g = looks.gl; if (!g || look !== g || indoors() || count < 60 || every > 1 || real > 0.5) return;
   speed.n++; if ((speed.t += real) < 2) return;
   const now = speed.n / speed.t; speed.n = speed.t = 0; speed.best = Math.max(speed.best, now);
-  if (speed.probe) { speed.probe = false; speed.known = true; g.sharp = 3; g.plain = false; note(`picture ${speed.was.toFixed(0)} a second, plain ${now.toFixed(0)}`); }
+  if (speed.done) return;
+  // a softer picture that's no faster was for nothing: sharp again, and leave it at that
+  if (speed.back) { const { sharp, plain } = speed.back; speed.back = null; if (now < speed.was * 1.1) { g.sharp = sharp; g.plain = plain; speed.done = true; note(`picture stays at ${sharp}: softer gave ${now.toFixed(0)}, was ${speed.was.toFixed(0)}`); resize(); return; } }
+  if (speed.probe) { speed.probe = false; speed.known = true; g.sharp = 3; g.plain = false; if (now < FAST) flags = 2; note(`picture ${speed.was.toFixed(0)} a second, plain ${now.toFixed(0)}`); }
   else if (now >= FAST) return;
   else if (!speed.known) { speed.probe = true; speed.was = now; g.sharp = 1.25; g.plain = true; }
-  else if (now < speed.best * 0.8) { if (g.sharp > 1.5) g.sharp -= 0.5; else if (!g.plain) g.plain = true; else return; note(`picture softer ${g.sharp}${g.plain ? ' plain' : ''} at ${now.toFixed(0)} a second`); }
+  else if (now < speed.best * 0.8) { speed.was = now; speed.back = { sharp: g.sharp, plain: g.plain }; if (g.sharp > 1.5) g.sharp -= 0.5; else if (!g.plain) g.plain = true; else { speed.back = null; return; } note(`picture softer ${g.sharp}${g.plain ? ' plain' : ''} at ${now.toFixed(0)} a second`); }
   else return;
   resize();
 }
 let last = performance.now(), count = 0, every = 1, fps = 60, work = 0;
+/** Things worth telling you about, from the last step. */
+function hear(): void {
+  for (const e of sim.events) if (e.t === 'arrive' && e.kind) shout(`${camp.unit[e.kind]} from the ${Math.abs(e.x) > 45 ? (e.x < 0 ? 'west' : 'east') : 'north'}!`); else if (e.t === 'gate') shout('The gate is down!');
+  sim.events.length = 0;
+}
 function frame(now: number): void {
   const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -235,20 +304,22 @@ function frame(now: number): void {
   steady(real);
   clock += dt; if (!paused) time += dt;
   rate += ((paused ? 0 : mode !== 'fight' ? 1 : plan ? SLOW : hud.picked.size ? THINK : 1) - rate) * Math.min(1, dt * 14);
-  for (owed = Math.min(owed + dt * (paused ? 0 : rate), STEP * 4); owed >= STEP; owed -= STEP) { sim.step(STEP); if (mode === 'fight') captain.update(STEP); fx.update(sim, STEP); sim.events.length = 0; }
+  for (owed = Math.min(owed + dt * (paused ? 0 : rate), STEP * 4); owed >= STEP; owed -= STEP) { if (indoors()) continue; sim.step(STEP); if (mode === 'fight') captain.update(STEP); fx.update(sim, STEP); hear(); }
   if (mode === 'fight') notes.look(sim, fps, work);
   if (mode === 'fight' && sim.winner !== null) { note(sim.winner ? 'lost' : 'won'); notes.save(sim.winner ? 'lost' : 'won'); hud.picked.clear(); plan = null; to('over'); }
   if (mode === 'over' && !shown && sim.time - sim.ended > 3) finish();
-  // a finger near the edge pulls the picture along
-  if (plan && finger && !(plan.kind === 'route' && plan.foe)) { const [x, y] = finger, v = cam.span * 0.55 * dt, foot = $('#foot').getBoundingClientRect().top, ex = x < 34 ? -1 : x > W - 34 ? 1 : 0, ey = y < 84 ? 1 : y > foot - 26 ? -1 : 0; if (ex || ey) { cam.x = clamp(cam.x + ex * v, -52, 52); cam.y = clamp(cam.y + ey * v, -92, 92); follow(x, y); } }
-  if (goal) { const k = 1 - Math.exp(-dt * 4.5); let far = 0; for (const [q, to_] of Object.entries(goal) as [keyof Cam, number][]) { cam[q] = lerp(cam[q], to_, k); far = Math.max(far, Math.abs(cam[q] - to_) * (q === 'tilt' ? 60 : 1)); } if (far < 0.05) { Object.assign(cam, goal); goal = null; } }
+  if (called_ > 0 && (called_ -= dt) <= 0) $('#shout').hidden = true;
+  if (intro > 0) { cam.x -= dt * 2.2; cam.y += dt * 1.6; if ((intro -= dt) <= 0) ready(); }
+  // a finger going towards an edge pulls the picture along. One that starts there doesn't
+  if (plan && finger && !(plan.kind === 'route' && plan.foe)) { const [x, y] = finger, v = cam.span * 0.55 * dt, foot = $('#foot').getBoundingClientRect().top, ex = x < Math.min(34, down[0] - 8) ? -1 : x > Math.max(W - 34, down[0] + 8) ? 1 : 0, ey = y < Math.min(84, down[1] - 8) ? 1 : y > Math.max(foot - 26, down[1] + 8) ? -1 : 0; if (y < foot && (ex || ey)) { cam.x = clamp(cam.x + ex * v, -52, 52); cam.y = clamp(cam.y + ey * v, -92, 92); follow(x, y); } }
+  if (goal) { const k = 1 - Math.exp(-dt * 4.5); let far = 0; for (const [q, to_] of Object.entries(goal) as ['x' | 'y' | 'span' | 'tilt', number][]) { cam[q] = lerp(cam[q], to_, k); far = Math.max(far, Math.abs(cam[q] - to_) * (q === 'tilt' ? 60 : 1)); } if (far < 0.05) { Object.assign(cam, goal); goal = null; } }
   else if (watching && led && !paused) lead(dt);
-  if (count % every === 0) look?.draw(sim, fx, cam, time, clamp(owed / STEP, 0, 1));
-  $('#over').style.opacity = mode === 'menu' ? '0' : '1';
-  if (look) over.draw({ sim, cam, picked: hud.picked, plan, time, deploy: mode === 'deploy', watch: watching, clear: clear() });
+  if (indoors()) { if (count % 2 === 0) painted.draw(time); } else if (count % every === 0) look?.draw(sim, fx, cam, time, clamp(owed / STEP, 0, 1));
+  const bare = indoors() || intro > 0; $('#over').style.opacity = bare ? '0' : '1';
+  if (look && !bare) over.draw({ sim, cam, picked: hud.picked, plan, time, deploy: mode === 'deploy', watch: watching, clear: clear() });
   if (++count % 10 === 0) { for (const u of hud.picked) if (u.state !== 'ok') hud.picked.delete(u); refresh(); }
   work += (performance.now() - now - work) * 0.05;
 }
 requestAnimationFrame(frame);
 /** A handle for tests. */
-(window as unknown as { __game: unknown }).__game = { cam, hud, notes, get sim() { return sim; }, get mode() { return mode; }, get plan() { return plan; }, get look() { return look; }, get id() { return id; }, get frames() { return count; }, get rate() { return rate; }, get paused() { return paused; }, get watching() { return watching; }, light() { if (looks.gl) { looks.gl.sharp = 0.35; looks.gl.plain = true; } every = 4; resize(); }, flag: (u: Unit) => over.where(u), skip(secs: number) { for (let i = 0; i < secs / STEP; i++) { sim.step(STEP); captain.update(STEP); fx.update(sim, STEP); sim.events.length = 0; } } };
+(window as unknown as { __game: unknown }).__game = { cam, hud, notes, get sim() { return sim; }, get mode() { return mode; }, get plan() { return plan; }, get look() { return look; }, get id() { return id; }, get frames() { return count; }, get rate() { return rate; }, get paused() { return paused; }, get watching() { return watching; }, light() { if (looks.gl) { looks.gl.sharp = 0.35; looks.gl.plain = true; } every = 4; resize(); }, flag: (u: Unit) => over.where(u), /** Holds the camera there. */ aim(x: number, y: number, span: number, tilt: number) { goal = null; led = false; watching = tilt < 0.5; document.body.dataset.view = watching ? 'watch' : 'orders'; Object.assign(cam, { x, y, span, tilt }); }, /** The camp as it would be on any night. */ night(step: number, took: string[] = []) { run = begin(5); run.step = step; run.took = took; if (took.length) run.offers = []; to('camp'); }, guests(...ids: string[]) { run!.offers = ids; tent.open(run!); paint(); }, get run() { return run; }, /** Those who came to camp, and where to tap them. */ get visitors() { return painted.spots; }, get intro() { return intro; }, ready, /** Any battle on any map, for a look at it. */ visit(id_: PlaceId, s = 1) { where = id_; solo = { id: id_, seed: s, army: first(size) }; set(); to('deploy'); ready(); }, skip(secs: number) { for (let i = 0; i < secs / STEP; i++) { sim.step(STEP); captain.update(STEP); fx.update(sim, STEP); hear(); } } };

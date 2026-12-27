@@ -14,6 +14,7 @@ for (const row of readFileSync(process.argv[2], 'utf8').split('\n')) {
   });
   const last = lines[lines.length - 1], count = (r: RegExp) => acts.filter((l) => r.test(l.text)).length;
   console.log(`\n${doc.id}  ${b.men} men, ${b.odds}, version ${b.version}: ${b.result} after ${last.t.toFixed(0)}s (${last.real.toFixed(0)}s with the phone in hand)`);
+  if (b.place) console.log(`where    ${b.place} in ${b.season}, ${b.goal}, try ${+(b.go ?? 0) + 1}, map ${b.seed}; ${b.men} against ${b.foes}; army ${b.army}${b.took ? `; took ${b.took}` : ''}`);
   console.log(`men      ${seen.filter((_, i) => i % 3 === 0).map((s) => `${s.t.toFixed(0)}s ${s.you}/${s.them}`).join('  ')}`);
   console.log(`speed    ${Math.min(...seen.map((s) => s.fps))} to ${Math.max(...seen.map((s) => s.fps))} pictures a second, our own code up to ${Math.max(...seen.map((s) => s.work))}ms each${acts.filter((l) => l.text.startsWith('picture')).map((l) => `; ${l.text}`).join('')}`);
   console.log(`gave     ${count(/^tap .* attack|^pull .* attack/)} attacks, ${count(/^line/)} lines, ${count(/^pull (?!.*attack)|^tap .* go/)} marches, ${count(/^skill (?!not)/)} skills, ${count(/^halt/)} halts`);

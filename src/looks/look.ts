@@ -5,7 +5,7 @@ import { STATS, type Kind } from '../units.ts';
 import { type Pt, clamp } from '../util.ts';
 
 /** Looking at (x, y) on the ground, `span` metres across the short side of the screen. `tilt` 0 from behind your army .. 1 straight down. */
-export type Cam = { x: number; y: number; span: number; tilt: number };
+export type Cam = { x: number; y: number; span: number; tilt: number; };
 export interface Look {
   canvas: HTMLCanvasElement;
   resize(w: number, h: number, dpr: number): void;
@@ -22,6 +22,7 @@ const N = 4000, held = new Float32Array(N * 4); // eased from one picture to the
 const ease = (i: number, to: number, k: number) => (held[i] += (to - held[i]) * k);
 
 export function pose(m: Man, sim: Sim, time: number, dt: number, part: number): Pose {
+  if (m.sit) return { level: 0, hit: 0, stride: 0, cheer: 0, kneel: 1, walk: 0, lean: 0.12 + 0.03 * Math.sin(time * 1.1 + m.id * 1.7), twist: 0.22 * Math.sin(time * 0.35 + m.id * 2.3) };
   const u = m.u, k = u.kind, s = STATS[k], ago = part * STEP, going = Math.hypot(m.vx, m.vy), stride = Math.min(1, going / (s.speed * 0.8));
   const rout = u.state === 'rout', since = m.blow + ago, hurt = m.hurt + ago, me = m.id * 1.7, free = !m.foe && stride < 0.2;
   // about to shoot: bows drawn, guns up. In between they load
