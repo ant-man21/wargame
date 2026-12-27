@@ -35,7 +35,7 @@ export const MOST = 9, LEAST = 10;
 export const ORDER: Kind[] = ['spear', 'guard', 'sword', 'bow', 'ranger', 'gun', 'horse', 'giant', 'general'];
 
 /** How many of them wait at each step, and how good they are. */
-export const MIGHT = [420, 500, 590, 680, 775, 870], GRADE = [0.7, 0.75, 0.78, 0.8, 0.82, 0.84];
+export const MIGHT = [380, 455, 535, 615, 695, 775], GRADE = [0.7, 0.75, 0.78, 0.8, 0.82, 0.84];
 
 /** Four ways to win, and the army for each. The better the men, the fewer you get. */
 export type Style = { id: string; name: string; text: string; army: [Kind, number][] };

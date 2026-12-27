@@ -42,5 +42,5 @@ export function listen(el: HTMLElement, on: Touch): void {
   el.addEventListener('wheel', (e) => { e.preventDefault(); on.move(e.clientX, e.clientY, e.clientX, e.clientY, Math.exp(e.deltaY * 0.0015)); }, { passive: false });
   // iPhones: no magnifier, no pull to refresh, no double-tap zoom
   // (but not on things you press or scroll: a finger that's been stopped here never becomes a click)
-  for (const t of ['touchstart', 'touchmove', 'contextmenu', 'selectstart']) document.addEventListener(t, (e) => { if (e.cancelable && !(e.target as HTMLElement).closest?.('button, summary, claude-share, .sheet, #sheet')) e.preventDefault(); }, { passive: false });
+  for (const t of ['touchstart', 'touchmove', 'contextmenu', 'selectstart']) document.addEventListener(t, (e) => { if (e.cancelable && !(e.target as HTMLElement).closest?.('button, summary, claude-share, .sheet, #sheet, .card2')) e.preventDefault(); }, { passive: false });
 }

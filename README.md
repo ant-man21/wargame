@@ -2,13 +2,19 @@
 
 A war game for your phone. You command 500 to 1,000 soldiers with your fingers, against more of them. Feudal Japan for now, drawn like a woodblock print.
 
-**A run is five battles and then the castle.** It starts far off on the skyline and gets closer with every win. The maps are made up fresh each time: a meadow, two bridges, a hill, a forest ambush, a village, a night raid, a snowy pass. The men you lose stay lost, though most of the wounded come back.
+**A run is five battles and then the castle.** You set out with one of four armies:
+- **Hammer and anvil:** 300 spears hold them, the rest hits them from behind.
+- **The rush:** samurai, and a lot of them.
+- **Arrows, then swords:** yumi samurai shoot until it's time to draw.
+- **The walking wall:** naginatas in heavy armour, whose wall stays up while they walk.
 
-Between battles you make camp. Three people come to the fire with an offer, such as farmers with spears, traders with guns or a healer, and you can take one. You also decide how your men are split: 300 spears can be one big block, three units, or anything between, up to nine units in all.
+The castle starts far off and gets closer with every win. The road splits on the way, and you choose where to fight and what for: attack a village, a stockade or a mountain pass, defend a hill, two bridges, a shrine or your own fort, live through an ambush, or hunt down their general. The maps are made up fresh each time. The men you lose stay lost, though most of the wounded come back.
+
+Things happen on the road: a burning village, a captured captain, a white fox. You decide what to do, and some of it comes back later. Then you make camp. Three people come to the fire with an offer, such as farmers with spears, traders with guns or a healer, and you can take one. You also decide how your men are split: 300 spears can be one big block, three units, or anything between, up to nine units in all.
 
 You can also play **one battle** on any of the maps, at 500 or 1,000 men, even or outnumbered.
 
-![Camp, orders from above, watching from the field, and the castle](docs/battle.jpg)
+![Choosing your way up the valley, a story on the road, camp, and the battle from above](docs/battle.jpg)
 
 ## How to play
 - **Orders** is the view from above. It all works with one finger. Tap a unit, or slide along the cards for several, then **draw a line**: they form up on it. Spears, samurai and guns take the front, horses the ends, archers stand behind.
