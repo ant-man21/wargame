@@ -1,37 +1,65 @@
-// Opens the built page (dist/) on an emulated phone and uses it with real touches. Prints SMOKE OK as its last line.
-//   npm run build && npm run test:smoke          SHOTS=dir saves screenshots
+// Plays the built page (dist/) on an emulated phone with real touches. Prints SMOKE OK as its last line.
+//   npm run build && npm run test:smoke          SHOTS=dir saves screenshots          npm run test:smoke -- upright   just one
 const { chromium, devices } = require('playwright');
 const path = require('path');
-const fails = [], errors = [], shots = process.env.SHOTS;
+const fails = [], errors = [], shots = process.env.SHOTS, only = process.argv[2];
 const check = (ok, what, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what} ${extra}`); if (!ok) fails.push(what); };
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const run = async (name, viewport) => {
+  const run = async (name, viewport, query = '') => {
+    if (only && only !== name) return;
     const { defaultBrowserType, ...phone } = devices['iPhone 13'];
-    const ctx = await browser.newContext({ ...phone, viewport, deviceScaleFactor: 1 }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+    const ctx = await browser.newContext({ ...phone, viewport, deviceScaleFactor: 1 }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page), W = viewport.width, H = viewport.height;
+    page.setDefaultTimeout(40000);
     page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
-    await page.goto('file://' + path.resolve(__dirname, '../dist/index.html'));
-    await page.waitForFunction(() => window.__art);
-    const cam = () => page.evaluate(() => ({ ...window.__art.cam })), touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
-    const frames = async (n) => { const f = await page.evaluate(() => window.__art.frames); await page.waitForFunction((q) => window.__art.frames >= q, f + n, { timeout: 40000 }); };
-    for (const id of ['print', 'diorama', 'pixel', 'yokai']) {
-      await page.tap(`#looks [data-id=${id}]`); await frames(3);
-      // a look that draws nothing is one flat colour
-      const png = await page.screenshot({ timeout: 40000, ...(shots ? { path: `${shots}/${name}-${id}.png` } : {}) });
-      const kinds = await page.evaluate(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, Math.floor(i.height * 0.35), i.width, Math.floor(i.height * 0.3)).data, s = new Set(); for (let k = 0; k < d.length; k += 4) s.add(((d[k] >> 4) << 8) | ((d[k + 1] >> 4) << 4) | (d[k + 2] >> 4)); return s.size; }, png.toString('base64'));
-      check((await page.evaluate(() => window.__art.id)) === id && kinds > 40, `${name}: ${id} draws a battle`, `(${kinds} colours)`);
-      check(await page.locator('#sorry').isHidden(), `${name}: ${id} starts`);
-    }
-    const x = viewport.width / 2, y = viewport.height * 0.45, a = await cam();
-    await touch('touchStart', [x, y]); await touch('touchMove', [x + 50, y + 30]); await touch('touchEnd');
-    const b = await cam(); check(b.x < a.x - 2 && b.y > a.y + 2, `${name}: a finger moves the camera`);
-    await touch('touchStart', [x - 30, y], [x + 30, y]); await touch('touchMove', [x - 80, y], [x + 80, y]); await touch('touchEnd');
-    const c = await cam(); check(c.span < b.span * 0.6, `${name}: two fingers zoom`, `${b.span.toFixed(0)} to ${c.span.toFixed(0)}`);
-    await page.tap('#zoom'); check((await page.textContent('#zoom')) === 'Up close', `${name}: the button zooms back out`);
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth); check(wide, `${name}: nothing sticks out sideways`);
+    await page.goto('file://' + path.resolve(__dirname, '../dist/index.html') + query);
+    await page.waitForFunction(() => window.__game?.frames > 1);
+    const say = (ok, what, extra) => check(ok, `${name}: ${what}`, extra), get = (f, a) => page.evaluate(f, a);
+    const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+    const frames = async (n = 2) => { const f = await get(() => window.__game.frames); await page.waitForFunction((q) => window.__game.frames >= q, f + n + 4); };
+    const drag = async (a, b, bend = 0, let_go = true) => { await touch('touchStart', a); for (let i = 1; i <= 8; i++) { const k = i / 8; await touch('touchMove', [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - bend * 4 * k * (1 - k)]); } if (let_go) { await touch('touchEnd'); await frames(1); } };
+    const shot = async (what) => { if (shots) await page.screenshot({ path: `${shots}/${name}-${what}.png` }); };
+    const flag = (i) => get((q) => window.__game.flag(window.__game.sim.units[q]), i), unit = (i) => get((q) => { const u = window.__game.sim.units[q]; return { x: u.cx, y: u.cy, tx: u.tx, ty: u.ty, order: u.order, foe: u.foe?.id ?? u.then?.id ?? null, on: u.on, cols: u.cols, men: u.men.length, path: u.path.length }; }, i);
+    const picked = () => get(() => window.__game.hud.picked.size), card = async (i) => { const b = await page.locator('.card').nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const still = () => page.waitForFunction(() => { const c = window.__game.cam, k = `${c.x.toFixed(1)}${c.y.toFixed(1)}${c.span.toFixed(1)}${c.tilt.toFixed(2)}`, same = window.__was === k; window.__was = k; return same; }, null, { polling: 250 });
+
+    // ---- menu
+    const fits = () => get(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('button, .card, #hint')].filter((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed').every((e) => { const r = e.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1); }));
+    say(await fits(), 'the menu fits'); await shot('menu');
+    if (!shots) await get(() => window.__game.light()); // without a graphics card every picture takes most of a second
+    if (name === 'thousand') await page.tap('#size [data-k="2"]');
+    await page.tap('#play'); await still();
+    const men = await get(() => window.__game.sim.count(0)); say(men === (name === 'thousand' ? 1000 : 500), 'the army turns up', `(${men} men)`);
+    const png = await page.screenshot(), kinds = await get(async (b) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let k = 0; k < d.length; k += 404) s.add((d[k] >> 4) * 256 + (d[k + 1] >> 4) * 16 + (d[k + 2] >> 4)); return s.size; }, png.toString('base64'));
+    say(kinds > 40, 'the field is drawn', `(${kinds} colours)`); say(await fits(), 'the buttons fit');
+    if (name === 'pixel') { await page.tap('#acts .go'); await get(() => window.__game.skip(25)); await frames(4); await shot('fight'); return ctx.close(); } // parked: only has to keep working
+    // ---- setting out: slide over the cards, draw a line
+    await drag(await card(0), await card(2)); say((await picked()) === 3, 'sliding over three cards picks three units');
+    const y = (await get(() => window.__game.look.project(0, -24, 0)))[1], was = await unit(1);
+    await drag([W * 0.2, y], [W * 0.8, y], 0, false); await frames(); say(await get(() => window.__game.plan?.kind === 'line' && window.__game.plan.spots.length === 3), 'a line shows where they will stand'); await shot('line');
+    await touch('touchEnd'); await frames(1); const now = await unit(1); say(now.ty > was.ty + 2 && now.order === 'move' && now.ty <= -20, 'they form up on the line', `(${was.ty.toFixed(0)} to ${now.ty.toFixed(0)})`);
+    await page.tap('#acts .drop'); say((await picked()) === 0, 'they can be let go');
+    // ---- the fight
+    await page.tap('#acts .go'); await frames(); say(await get(() => window.__game.mode === 'fight' && !window.__game.sim.deploy), 'the battle begins');
+    let f = await flag(6); await touch('touchStart', f); await touch('touchMove', [f[0] + 12, f[1] - 14]); await touch('touchMove', [f[0] + 24, f[1] - 40]); await frames(12); say(await get(() => window.__game.rate < 0.5), 'time slows while you draw'); await touch('touchEnd'); await frames(1);
+    say((await unit(6)).order === 'move', 'pulling a flag sends that unit there');
+    f = await flag(5); const foe = await get(() => { const g = window.__game, u = g.sim.units.find((q) => q.side === 1 && g.flag(q)); return [u.id, ...g.flag(u)]; });
+    await drag(f, [foe[1], foe[2]], 0, false); await shot('attack'); await touch('touchEnd'); await frames(1); const five = await unit(5); say(five.foe !== null && five.foe >= 9, 'pulling it onto an enemy attacks them', `(${five.foe})`);
+    const hits = await card(0); await page.touchscreen.tap(...hits); await page.tap('#acts .act'); say((await unit(0)).on === 1, 'a skill button works'); await page.tap('#acts .stop');
+    const [ox, oy] = await get(() => window.__game.look.project(-12, -10, 0)); await page.touchscreen.tap(ox, oy); await frames(1); say((await picked()) === 0, 'a tap on the ground lets go');
+    // ---- camera
+    const cam = () => get(() => ({ ...window.__game.cam })), a = await cam(); await drag([ox, oy], [ox + 40, oy + 40]); const b = await cam(); say(b.x < a.x - 2 && b.y > a.y + 2, 'one finger on open ground moves the picture');
+    await touch('touchStart', [W / 2 - 30, oy], [W / 2 + 30, oy]); await touch('touchMove', [W / 2 - 70, oy], [W / 2 + 70, oy]); await touch('touchEnd'); await frames(1); const c = await cam(); say(c.span < b.span * 0.7, 'two fingers zoom', `(${b.span.toFixed(0)} to ${c.span.toFixed(0)} m)`);
+    // ---- the two views
+    await get(() => window.__game.skip(24)); await page.tap('#acts .eye'); await page.waitForFunction(() => window.__game.cam.tilt < 0.1); say(await page.locator('#cards').isHidden(), 'watching clears the buttons away'); if (shots) await page.waitForTimeout(3000); await shot('watch');
+    await page.tap('#orders'); await page.waitForFunction(() => window.__game.cam.tilt > 0.95 || window.__game.id === 'pixel'); say(await page.locator('#cards').isVisible(), 'and back to orders'); await still(); await shot('fight');
+    await page.tap('#pause'); await frames(4); const t = await get(() => window.__game.sim.time); await frames(3); say((await get(() => window.__game.sim.time)) === t && (await fits()), 'pause stops the clock'); await page.tap('#resume');
+    // ---- the end
+    await get(() => { for (let i = 0; i < 60 && window.__game.sim.winner === null; i++) window.__game.skip(5); }); await page.waitForFunction(() => window.__game.mode === 'over'); await get(() => window.__game.skip(3.2)); await page.locator('#end').waitFor(); say(await fits(), 'it ends, and says how it went', `(${(await page.textContent('#end h2')).trim()})`); await shot('end');
+    await page.tap('#again'); await frames(); say((await get(() => window.__game.mode)) === 'deploy', 'and you can fight again');
     await ctx.close();
   };
-  await Promise.all([run('upright', { width: 390, height: 760 }), run('sideways', { width: 844, height: 390 }), run('small', { width: 320, height: 568 })]);
+  await Promise.all([run('upright', { width: 390, height: 664 }), run('sideways', { width: 844, height: 390 }), run('small', { width: 320, height: 568 }), run('thousand', { width: 430, height: 780 }), run('pixel', { width: 390, height: 664 }, '?look=pixel')].map((p) => p.catch((e) => { check(false, String(e.message).split('\n')[0]); })));
   check(!errors.length, 'no errors', errors.slice(0, 3).join(' | '));
   await browser.close();
   console.log(fails.length ? `SMOKE FAILED: ${fails.join(', ')}` : 'SMOKE OK');

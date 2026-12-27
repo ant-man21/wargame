@@ -10,6 +10,9 @@ const FLOATS = 14;
 
 export class Mesh {
   data: number[] = [];
+  /** Fewer corners, for men seen from far away. */
+  private low: boolean;
+  constructor(low = false) { this.low = low; }
   get count(): number { return this.data.length / FLOATS; }
   private v(p: V, n: V, o: V, c: string, part: number): void {
     const glow = c.startsWith('glow:'), hex = glow ? c.slice(5) : c[0] === '#' ? c : '#ffffff', i = parseInt(hex.slice(1), 16);
@@ -30,6 +33,7 @@ export class Mesh {
   }
   /** An upright round (or n-sided) shape that may narrow: hats, skirts, trunks, roofs. */
   pillar(part: number, col: string, x: number, z: number, y0: number, y1: number, r0: number | [number, number], r1: number | [number, number], n = 7, turned = 0): this {
+    if (this.low && n > 4) n = Math.max(4, Math.round(n * 0.62));
     const [ax, az] = typeof r0 === 'number' ? [r0, r0] : r0, [bx, bz] = typeof r1 === 'number' ? [r1, r1] : r1, k = (ax - bx) / (y1 - y0 || 1), hard = n === 4;
     const at = (a: number, top: boolean): V => [x + Math.cos(a) * (top ? bx : ax), top ? y1 : y0, z + Math.sin(a) * (top ? bz : az)];
     const nor = (a: number): V => { const v: V = [Math.cos(a), k, Math.sin(a)], l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -38,12 +42,14 @@ export class Mesh {
       const a = (i / n) * Math.PI * 2 + turned, b = ((i + 1) / n) * Math.PI * 2 + turned, m = (a + b) / 2;
       this.quad(at(a, false), at(a, true), at(b, true), at(b, false), hard ? [nor(m), nor(m), nor(m), nor(m)] : [nor(a), nor(a), nor(b), nor(b)], [out(a, false), out(a, true), out(b, true), out(b, false)], col, part);
       if (bx > 0.01) { const u: V = [0, 1, 0]; this.v([x, y1, z], u, u, col, part); this.v(at(b, true), u, out(b, true), col, part); this.v(at(a, true), u, out(a, true), col, part); }
+      if (this.low) continue;
       const w: V = [0, -1, 0]; this.v([x, y0, z], w, w, col, part); this.v(at(a, false), w, out(a, false), col, part); this.v(at(b, false), w, out(b, false), col, part);
     }
     return this;
   }
   /** A round bar between two points. */
   limb(part: number, col: string, a: V, b: V, r0: number, r1 = r0, n = 5): this {
+    if (this.low) n = 3;
     const d: V = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, w: V = [d[0] / l, d[1] / l, d[2] / l], h: V = Math.abs(w[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     let u: V = [w[1] * h[2] - w[2] * h[1], w[2] * h[0] - w[0] * h[2], w[0] * h[1] - w[1] * h[0]];
     const ul = Math.hypot(...u); u = [u[0] / ul, u[1] / ul, u[2] / ul];
@@ -53,11 +59,13 @@ export class Mesh {
     for (let i = 0; i < n; i++) {
       const e = dir((i / n) * 6.2832), f = dir(((i + 1) / n) * 6.2832);
       this.quad(at(a, f, r0), at(b, f, r1), at(b, e, r1), at(a, e, r0), [f, f, e, e], [end(f, -1), end(f, 1), end(e, 1), end(e, -1)], col, part);
+      if (this.low) continue;
       this.v(b, w, w, col, part); this.v(at(b, e, r1), w, end(e, 1), col, part); this.v(at(b, f, r1), w, end(f, 1), col, part);
     }
     return this;
   }
   ball(part: number, col: string, c: V, r: V | number, n = 8, m = 5): this {
+    if (this.low) { n = 5; m = 3; }
     const [rx, ry, rz] = typeof r === 'number' ? [r, r, r] : r;
     const p = (i: number, j: number): V => { const a = (i / n) * 6.2832, b = (j / m) * Math.PI - Math.PI / 2; return [Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)]; };
     const at = (d: V): V => [c[0] + d[0] * rx, c[1] + d[1] * ry, c[2] + d[2] * rz], nor = (d: V): V => { const v: V = [d[0] / rx, d[1] / ry, d[2] / rz], l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -74,8 +82,8 @@ const { body, legL, legR, arm, flag, h1, h2, h3, h4, leaf } = PART;
 
 /** Horns, a round bowl and a flared neck guard: the helmet of a man of rank. */
 const kabuto = (m: Mesh, x: number, y: number, z: number, k: number, horns: number, col = LACQ) => {
-  m.pillar(body, CLAN_D, x, z, y - 0.1 * k, y + 0.12 * k, 0.36 * k, 0.23 * k, 8);
-  m.ball(body, col, [x, y + 0.14 * k, z], [0.24 * k, 0.21 * k, 0.25 * k], 8, 4);
+  m.pillar(body, CLAN, x, z, y - 0.1 * k, y + 0.12 * k, 0.4 * k, 0.25 * k, 8);
+  m.ball(body, col, [x, y + 0.14 * k, z], [0.24 * k, 0.21 * k, 0.25 * k], 8, 4).limb(body, CLAN, [x, y + 0.33 * k, z + 0.12 * k], [x, y + 0.3 * k, z - 0.22 * k], 0.09 * k, 0.07 * k, 4);
   m.box(body, col, [x, y + 0.08 * k, z + 0.24 * k], [0.34 * k, 0.05 * k, 0.16 * k]);
   for (const s of [-1, 1]) { m.limb(body, GOLD, [x + 0.05 * s * k, y + 0.18 * k, z + 0.24 * k], [x + 0.26 * s * k * horns, y + 0.36 * k * horns, z + 0.24 * k], 0.045 * k, 0.035 * k, 4); m.limb(body, GOLD, [x + 0.26 * s * k * horns, y + 0.36 * k * horns, z + 0.24 * k], [x + 0.2 * s * k * horns, y + 0.62 * k * horns, z + 0.22 * k], 0.035 * k, 0.01, 4); }
 };
@@ -83,7 +91,7 @@ const sashimono = (m: Mesh, z: number, y: number, h: number) => {
   m.limb(flag, LACQ, [0, y, z], [0, y + h, z], 0.022, 0.022, 4);
   m.box(flag, CLAN, [0.2, y + h - 0.5, z], [0.42, 0.95, 0.035]).box(flag, WHITE, [0.2, y + h - 0.42, z], [0.43, 0.3, 0.045]);
 };
-const legs = (m: Mesh, col: string, shin: string) => { for (const [p, s] of [[legL, -1], [legR, 1]] as const) m.limb(p, col, [0.14 * s, 0.82, 0], [0.16 * s, 0.4, 0.02], 0.15, 0.12).limb(p, shin, [0.16 * s, 0.42, 0.02], [0.16 * s, 0.06, 0], 0.1, 0.09).box(p, '#4a3a30', [0.16 * s, 0.05, 0.06], [0.15, 0.1, 0.3]); };
+const legs = (m: Mesh, col: string, shin: string, low: boolean) => { if (low) { for (const [p, s] of [[legL, -1], [legR, 1]] as const) m.limb(p, col, [0.14 * s, 0.82, 0], [0.16 * s, 0.42, 0.02], 0.15, 0.12).limb(p, shin, [0.16 * s, 0.43, 0.02], [0.16 * s, 0.02, 0.04], 0.11, 0.12); return; } for (const [p, s] of [[legL, -1], [legR, 1]] as const) m.limb(p, col, [0.14 * s, 0.82, 0], [0.16 * s, 0.4, 0.02], 0.15, 0.12).limb(p, shin, [0.16 * s, 0.42, 0.02], [0.16 * s, 0.06, 0], 0.1, 0.09).box(p, '#4a3a30', [0.16 * s, 0.05, 0.06], [0.15, 0.1, 0.3]); };
 const horse = (m: Mesh, coat: string, mane: string, gear: string, skull = false) => {
   m.limb(body, coat, [0, 1.12, -0.72], [0, 1.14, 0.62], 0.36, 0.34, 8).ball(body, coat, [0, 1.13, -0.72], [0.37, 0.38, 0.36], 7, 4).ball(body, coat, [0, 1.15, 0.62], [0.33, 0.37, 0.34], 7, 4);
   m.limb(body, coat, [0, 1.3, 0.75], [0, 1.92, 1.2], 0.24, 0.16, 6).limb(body, skull ? BONE : coat, [0, 1.96, 1.16], [0, 1.72, 1.72], 0.17, 0.1, 6);
@@ -93,15 +101,18 @@ const horse = (m: Mesh, coat: string, mane: string, gear: string, skull = false)
   for (const [p, x, z] of [[h1, -0.2, 0.62], [h2, 0.2, 0.62], [h3, -0.21, -0.75], [h4, 0.21, -0.75]] as const) m.limb(p, coat, [x, 1.05, z], [x, 0.5, z], 0.15, 0.09).limb(p, skull ? BONE : mane, [x, 0.52, z], [x, 0, z], 0.08, 0.09);
 };
 
-/** One mesh per kind of soldier. The dead army wears the same armour over bones. */
-export function soldier(k: Kind, dead: boolean): Mesh {
-  const m = new Mesh(), skin = dead ? BONE : SKIN;
+/** Who fills the ranks. Every campaign brings its own cast: the same roles in other clothes. */
+export type Cast = 'samurai' | 'bones';
+/** One mesh per kind of soldier. `bones` wear the same armour. */
+export function soldier(k: Kind, cast: Cast, low = false): Mesh {
+  const m = new Mesh(low), dead = cast === 'bones', skin = dead ? BONE : SKIN;
   const face = (y: number, z: number) => {
     m.ball(body, skin, [0, y, z], [0.17, 0.2, 0.18], 7, 5);
+    if (low && !dead) return;
     if (dead) { for (const s of [-1, 1]) m.ball(body, 'glow:#7fe8ff', [0.075 * s, y + 0.02, z + 0.15], 0.05, 5, 3); m.box(body, '#4a4438', [0, y - 0.11, z + 0.14], [0.14, 0.04, 0.06]); }
     else m.box(body, '#4a3428', [0, y + 0.02, z + 0.165], [0.2, 0.035, 0.03]).pillar(body, '#2a2230', 0, z - 0.06, y - 0.1, y + 0.12, 0.18, 0.18, 6);
   };
-  if (k === 'oni') {
+  if (k === 'giant') {
     const hide = '#c5423a';
     for (const [p, s] of [[legL, -1], [legR, 1]] as const) m.limb(p, hide, [0.36 * s, 1.15, 0], [0.44 * s, 0.15, 0.05], 0.34, 0.24, 7).box(p, hide, [0.44 * s, 0.09, 0.14], [0.42, 0.18, 0.6]);
     m.pillar(body, '#e0a83c', 0, 0, 0.8, 1.35, [0.78, 0.66], [0.62, 0.5], 9);
@@ -118,7 +129,7 @@ export function soldier(k: Kind, dead: boolean): Mesh {
     for (let i = 0; i < 9; i++) { const a = i * 2.1, y = 2.4 + i * 0.13; m.ball(arm, '#a9a4b8', [0.98 + Math.cos(a) * 0.24, y, 0.55 + Math.sin(a) * 0.24], 0.07, 4, 3); }
     return m;
   }
-  if (k === 'cav' || k === 'general') {
+  if (k === 'horse' || k === 'general') {
     const g = k === 'general';
     horse(m, dead ? '#4a4660' : g ? '#efe6d8' : '#7a4a2c', dead ? '#8fd8ff' : g ? '#b9ab98' : '#33241f', LACQ, dead);
     m.pillar(body, CLAN_D, 0, -0.05, 1.42, 1.72, [0.42, 0.36], [0.28, 0.24], 8).pillar(body, CLAN, 0, -0.05, 1.68, 2.18, [0.27, 0.22], [0.36, 0.26], 8);
@@ -129,27 +140,29 @@ export function soldier(k: Kind, dead: boolean): Mesh {
     sashimono(m, -0.34, 1.9, g ? 2.4 : 1.9);
     return m;
   }
-  const rank = k === 'katana', hat = k === 'yari' ? LACQ : k === 'teppo' ? CLAN_D : STRAW;
-  legs(m, rank ? DARK : dead ? '#57506a' : '#e8dcc4', dead ? BONE : rank ? LACQ : CLAN_D);
+  const rank = k === 'sword', hat = k === 'spear' ? CLAN : k === 'gun' ? CLAN_D : STRAW; // seen from above a man is his hat, so it shows his side
+  legs(m, rank ? DARK : dead ? '#57506a' : '#e8dcc4', dead ? BONE : rank ? LACQ : CLAN_D, low);
   m.pillar(body, rank ? CLAN_D : CLAN, 0, 0, 0.66, 1.02, [0.37, 0.31], [0.25, 0.2], 8);
   m.pillar(body, CLAN, 0, 0, 0.98, 1.5, [0.25, 0.2], [0.33, 0.23], 8).box(body, rank ? GOLD : WHITE, [0, 1.02, 0], [0.54, 0.08, 0.44]);
   for (const s of [-1, 1]) {
     if (rank) m.box(body, CLAN_D, [0.39 * s, 1.33, 0], [0.15, 0.36, 0.34]);
-    const hand: V = k === 'bow' ? [s < 0 ? -0.34 : 0.12, 1.38, s < 0 ? 0.55 : 0.3] : k === 'katana' ? [0.1 + 0.08 * s, 1.1, 0.38] : [0.26, s < 0 ? 1.25 : 1.05, 0.34];
-    m.limb(body, rank ? DARK : WHITE, [0.33 * s, 1.4, 0], [(0.33 * s + hand[0]) / 2 + 0.06 * s, 1.18, 0.16], 0.1, 0.085).limb(body, skin, [(0.33 * s + hand[0]) / 2 + 0.06 * s, 1.18, 0.16], hand, 0.075, 0.07);
+    const hand: V = k === 'bow' ? [s < 0 ? -0.34 : 0.12, 1.38, s < 0 ? 0.55 : 0.3] : k === 'sword' ? [0.1 + 0.08 * s, 1.1, 0.38] : [0.26, s < 0 ? 1.25 : 1.05, 0.34];
+    if (low) m.limb(rank ? arm : body, rank ? DARK : WHITE, [0.33 * s, 1.4, 0], hand, 0.1, 0.075);
+    else m.limb(rank ? arm : body, rank ? DARK : WHITE, [0.33 * s, 1.4, 0], [(0.33 * s + hand[0]) / 2 + 0.06 * s, 1.18, 0.16], 0.1, 0.085).limb(rank ? arm : body, skin, [(0.33 * s + hand[0]) / 2 + 0.06 * s, 1.18, 0.16], hand, 0.075, 0.07);
   }
   face(1.68, 0.02);
   if (rank) kabuto(m, 0, 1.79, 0, 1.08, 1);
-  else m.pillar(body, hat, 0, 0, 1.77, 2.07, 0.47, 0.03, 9).pillar(body, dead ? '#5a5468' : hat === LACQ ? CLAN_L : LACQ, 0, 0, 1.755, 1.785, 0.48, 0.47, 9);
-  if (k === 'yari') m.limb(arm, '#a8703e', [0.26, 0.1, 0.34], [0.26, 3.9, 0.34], 0.034, 0.03, 5).limb(arm, STEEL, [0.26, 3.9, 0.34], [0.26, 4.5, 0.34], 0.07, 0.01, 4).limb(arm, CLAN, [0.26, 3.72, 0.34], [0.26, 3.9, 0.34], 0.07, 0.05, 5);
-  if (k === 'katana') m.limb(arm, LACQ, [0.1, 0.95, 0.38], [0.1, 1.28, 0.38], 0.045, 0.045, 5).box(arm, GOLD, [0.1, 1.3, 0.38], [0.17, 0.04, 0.17]).box(arm, STEEL, [0.1, 1.86, 0.36], [0.035, 1.1, 0.1], 0.6);
+  else m.pillar(body, hat, 0, 0, 1.77, 2.07, 0.47, 0.03, 9).pillar(body, dead ? '#5a5468' : LACQ, 0, 0, 1.755, 1.785, 0.5, 0.49, 9);
+  if (k === 'bow') m.pillar(body, CLAN, 0, 0, 1.9, 2.09, 0.27, 0.03, 9);
+  if (k === 'spear') m.limb(arm, '#a8703e', [0.26, 0.1, 0.34], [0.26, 3.9, 0.34], 0.034, 0.03, 5).limb(arm, STEEL, [0.26, 3.9, 0.34], [0.26, 4.5, 0.34], 0.07, 0.01, 4).limb(arm, CLAN, [0.26, 3.72, 0.34], [0.26, 3.9, 0.34], 0.07, 0.05, 5);
+  if (k === 'sword') m.limb(arm, LACQ, [0.1, 0.95, 0.38], [0.1, 1.28, 0.38], 0.045, 0.045, 5).box(arm, GOLD, [0.1, 1.3, 0.38], [0.17, 0.04, 0.17]).box(arm, STEEL, [0.1, 1.86, 0.36], [0.035, 1.1, 0.1], 0.6);
   if (k === 'bow') {
     const p: V[] = [[-0.34, 0.45, 0.4], [-0.34, 0.95, 0.68], [-0.34, 1.5, 0.76], [-0.34, 2.1, 0.68], [-0.34, 2.65, 0.36]];
     for (let i = 0; i < 4; i++) m.limb(arm, i === 1 ? WHITE : '#8f3d2a', p[i], p[i + 1], 0.04, 0.04, 4);
     m.limb(arm, WHITE, p[0], p[4], 0.012, 0.012, 3).box(body, LACQ, [0.24, 1.25, -0.28], [0.16, 0.55, 0.16]).box(body, WHITE, [0.24, 1.6, -0.28], [0.14, 0.18, 0.14]);
   }
-  if (k === 'teppo') m.limb(arm, WOOD, [0.26, 0.7, 0.34], [0.26, 1.6, 0.34], 0.07, 0.05, 5).limb(arm, '#3d4250', [0.24, 1.1, 0.4], [0.24, 2.45, 0.4], 0.045, 0.045, 6);
-  sashimono(m, -0.26, 1.2, k === 'katana' ? 1.9 : 1.7);
+  if (k === 'gun') m.limb(arm, WOOD, [0.26, 0.7, 0.34], [0.26, 1.6, 0.34], 0.07, 0.05, 5).limb(arm, '#3d4250', [0.24, 1.1, 0.4], [0.24, 2.45, 0.4], 0.045, 0.045, 6);
+  sashimono(m, -0.26, 1.2, k === 'sword' ? 1.9 : 1.7);
   return m;
 }
 

@@ -2,7 +2,7 @@
 import type { Sim } from '../sim.ts';
 import { height, streamY } from '../land.ts';
 
-export type Puff = { kind: 'smoke' | 'dust' | 'flash' | 'spark' | 'splash' | 'petal' | 'wisp' | 'ember'; x: number; y: number; h: number; vx: number; vy: number; vh: number; size: number; grow: number; t: number; T: number; seed: number };
+export type Puff = { kind: 'smoke' | 'dust' | 'flash' | 'spark' | 'splash' | 'petal' | 'wisp' | 'ember' | 'slash' | 'blot'; x: number; y: number; h: number; vx: number; vy: number; vh: number; size: number; grow: number; t: number; T: number; seed: number };
 
 export class Fx {
   puffs: Puff[] = [];
@@ -10,7 +10,7 @@ export class Fx {
   air: 'petal' | 'wisp';
   constructor(air: 'petal' | 'wisp') { this.air = air; }
   private add(kind: Puff['kind'], x: number, y: number, h: number, vx: number, vy: number, vh: number, size: number, grow: number, T: number): void {
-    if (this.puffs.length < 700) this.puffs.push({ kind, x, y, h, vx, vy, vh, size, grow, t: 0, T, seed: Math.random() });
+    if (this.puffs.length < (kind === 'smoke' || kind === 'flash' ? 700 : 560)) this.puffs.push({ kind, x, y, h, vx, vy, vh, size, grow, t: 0, T, seed: Math.random() });
   }
   update(sim: Sim, dt: number): void {
     const r = (n: number) => (Math.random() - 0.5) * n;
@@ -21,7 +21,11 @@ export class Fx {
         this.add('flash', e.x + c * 2.6, e.y + s * 2.6, h + 2, 0, 0, 0, 1.5, 0, 0.09);
         for (let i = 0; i < 3; i++) if (Math.random() < 0.62) this.add('smoke', e.x + c * (2.8 + i), e.y + s * (2.8 + i), h + 2, c * (3 - i) + r(1), s * (3 - i) + r(1), 0.4 + Math.random() * 0.5, 0.8 + i * 0.25, 0.9, 2.4 + Math.random() * 2.2);
       } else if (e.t === 'charge') for (let i = 0; i < 3; i++) this.add('dust', e.x + r(2), e.y + r(2), h + 0.4, r(4), r(4), 1, 0.8, 1.6, 0.9);
-      else if (e.t === 'clash' && Math.random() < 0.4) this.add('spark', e.x, e.y, h + 2, r(4), r(4), 3, 0.35, 0, 0.18);
+      else if (e.t === 'clash') {
+        if (Math.random() < 0.35) this.add('spark', e.x, e.y, h + 2, r(4), r(4), 3, 0.35, 0, 0.18);
+        if ((e.kind === 'sword' || e.kind === 'general' || e.kind === 'giant') && Math.random() < 0.6) this.add('slash', e.x, e.y, h + 2, Math.cos(e.f) * 2, Math.sin(e.f) * 2, 0, e.kind === 'giant' ? 3.4 : 1.5, 1.5, 0.2);
+      } else if (e.t === 'die') for (let i = 0; i < 4; i++) this.add('blot', e.x, e.y, h + 1.8, r(6), r(6), 2 + Math.random() * 3, 0.1 + Math.random() * 0.16, 0, 0.55);
+      else if (e.t === 'land' && Math.random() < 0.3) this.add('dust', e.x, e.y, h + 0.2, 0, 0, 0.5, 0.35, 0.8, 0.4);
       else if (e.t === 'splash') this.add('splash', e.x, e.y, h + 0.5, r(2), r(2), 2.5, 0.5, 0.8, 0.4);
     }
     for (const u of sim.units) if (u.state !== 'gone') for (const m of u.men) {
@@ -39,7 +43,7 @@ export class Fx {
       const drag = p.kind === 'smoke' || p.kind === 'dust' ? Math.exp(-1.6 * dt) : 1;
       p.vx *= drag; p.vy *= drag;
       p.x += (p.vx + (p.kind === 'smoke' ? 0.9 : 0)) * dt; p.y += p.vy * dt; p.h += p.vh * dt; p.size = Math.max(0.05, p.size + p.grow * dt * (p.kind === 'smoke' ? Math.max(0.25, 1 - p.t / 2) : 1));
-      if (p.kind === 'spark' || p.kind === 'splash') p.vh -= 12 * dt;
+      if (p.kind === 'spark' || p.kind === 'splash' || p.kind === 'blot') p.vh -= 12 * dt;
       this.puffs[n++] = p;
     }
     this.puffs.length = n;

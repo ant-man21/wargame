@@ -2,44 +2,96 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>War game vibes</title>
-    <meta name="claude:search" content="Art test for a phone war game set in feudal Japan. One battle with several hundred soldiers plays itself and can be switched between four looks: a woodblock print, a miniature 3D diorama, pixel art, and a haunted night with oni and skeleton troops. Drag to look around, pinch or tap to go in close. Not a game you can play yet." />
+    <title>Hold the hill: test battle</title>
+    <meta name="claude:search" content="A playable test battle for a phone war game set in feudal Japan. You command about 500 or 1,000 soldiers in nine units (spears, samurai, archers, matchlocks, cavalry, a general) with your fingers: draw a line and they form up on it, pull a flag to march or attack. Drawn as a woodblock print, with one view from above for giving orders and one down on the field for watching." />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#2f5f8f" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <style>
       * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      [hidden] { display: none !important; }
       html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #1c1a24; }
-      body { --font: Antique, Georgia, serif; --panel: #f7ecd0; --ink: #2b2433; --line: #2b2433; --on: #cf4630; --onink: #fff6e4; --bar: #2f5d8c; --them: #cf4630; --r: 2px; --b: 1.5px; font: 17px/1.2 var(--font); color: var(--ink); }
-      body[data-look=diorama] { --font: Antique, Georgia, serif; --panel: rgba(30, 24, 30, .88); --ink: #fbe9c4; --line: #c79a4a; --on: #b32a22; --onink: #fff4dc; --bar: #5b93ea; --them: #e0564a; --r: 6px; --b: 1px; }
-      body[data-look=pixel] { --font: Pixelify, ui-monospace, monospace; --panel: #2a4aa4; --ink: #fff3dc; --line: #1d1830; --on: #ffd24a; --onink: #1d1830; --bar: #8ff06a; --them: #ff7a5c; --r: 0px; --b: 3px; }
-      body[data-look=yokai] { --font: Antique, Georgia, serif; --panel: rgba(12, 18, 52, .88); --ink: #dff3ff; --line: #6fb8e0; --on: #7a3fb8; --onink: #ffffff; --bar: #7fe8ff; --them: #b58cff; --r: 6px; --b: 1px; }
+      body { --font: Antique, Georgia, serif; --panel: #f7ecd0; --ink: #2b2433; --line: #2b2433; --on: #cf4630; --onink: #fff6e4; --you: #2f5d8c; --them: #cf4630; --pick: #f2b632; --paper: #f7ecd0; --r: 2px; --b: 1.5px; font: 17px/1.25 var(--font); color: var(--ink); touch-action: none; }
+      body[data-look=diorama] { --panel: #2a222c; --ink: #fbe9c4; --line: #c79a4a; --on: #b32a22; --you: #2756a6; --them: #e0564a; --r: 6px; --b: 1px; }
+      body[data-look=pixel] { --font: Pixelify, ui-monospace, monospace; --panel: #fff3dc; --ink: #1d1830; --line: #1d1830; --on: #ffd24a; --onink: #1d1830; --you: #3f74dc; --them: #e0473c; --pick: #ffd24a; --paper: #fff3dc; --r: 0px; --b: 3px; }
+      body[data-look=yokai] { --panel: #0f1740; --ink: #dff3ff; --line: #6fb8e0; --on: #7a3fb8; --onink: #ffffff; --you: #2f6fc4; --them: #7a4fb0; --r: 6px; --b: 1px; }
+      :root { --l: max(8px, env(safe-area-inset-left, 0px)); --rt: max(8px, env(safe-area-inset-right, 0px)); --t: calc(8px + env(safe-area-inset-top, 0px)); --bt: calc(8px + env(safe-area-inset-bottom, 0px)); }
       #scene, #over { position: fixed; inset: 0; width: 100%; height: 100%; }
       #scene canvas { display: block; width: 100%; height: 100%; }
       #over { touch-action: none; }
-      #looks { position: fixed; z-index: 2; top: calc(10px + env(safe-area-inset-top, 0px)); left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 1.25fr 1.2fr .8fr .8fr; max-width: 520px; margin: auto; font-size: 16px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
-      button { font: inherit; color: inherit; background: none; border: 0; min-height: 46px; padding: 0 2px; cursor: pointer; }
-      #looks button[aria-pressed=true] { background: var(--on); color: var(--onink); }
-      button:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
-      #foot { position: fixed; z-index: 2; left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: auto; pointer-events: none; }
-      #zoom { pointer-events: auto; display: block; margin: 0 0 8px auto; padding: 0 18px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
-      #odds { display: grid; grid-template-columns: 1fr auto; padding: 5px 9px 7px; gap: 4px; background: var(--panel); border: var(--b) solid var(--line); border-bottom: 0; border-radius: var(--r) var(--r) 0 0; font-size: 16px; }
-      #odds div { grid-column: 1 / -1; height: 7px; background: var(--them); } #odds i { display: block; height: 100%; background: var(--bar); }
-      #cards { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--panel); border: var(--b) solid var(--line); border-radius: 0 0 var(--r) var(--r); }
-      #cards > div { position: relative; display: grid; justify-items: center; padding: 6px 0 9px; border-left: var(--b) solid var(--line); }
-      #cards > div:first-child { border-left: 0; } #cards canvas { width: 28px; height: 28px; } #cards b { font-weight: 400; font-size: 16px; }
-      #cards i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--bar); } #cards .lost { opacity: .4; }
-      body[data-look=pixel] #cards canvas { image-rendering: pixelated; }
+      button { font: inherit; color: var(--ink); background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); min-height: 44px; padding: 0 14px; margin: 0; cursor: pointer; }
+      button:active { transform: translateY(1px); } button:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
+      button[aria-pressed=true], button.go { background: var(--on); color: var(--onink); }
+      body[data-mode=menu] :is(#top, #foot), body[data-mode=over] #foot { display: none; } body[data-view=watch] #foot, body:not([data-view=watch][data-mode=fight]) #orders { display: none; }
+      #orders { position: fixed; right: var(--rt); bottom: var(--bt); min-height: 50px; padding: 0 20px; font-size: 20px; background: var(--on); color: var(--onink); }
+
+      #top { position: fixed; top: var(--t); left: var(--l); right: var(--rt); display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; pointer-events: none; }
+      #top button { pointer-events: auto; padding: 0; } #pause svg { display: block; margin: auto; }
+      #odds { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; max-width: 340px; width: 100%; justify-self: center; padding: 3px 9px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); font-variant-numeric: tabular-nums; }
+      #odds div { height: 8px; background: var(--them); } #odds i { display: block; height: 100%; background: var(--you); transition: width .3s; } #you { color: var(--you); } #them { color: var(--them); }
+
+      #foot { position: fixed; left: var(--l); right: var(--rt); bottom: var(--bt); pointer-events: none; }
+      #foot > * { pointer-events: auto; max-width: 480px; margin-inline: auto; }
+      #hint { pointer-events: none; width: fit-content; margin: 0 auto 7px; padding: 5px 12px; background: var(--ink); color: var(--paper); border-radius: var(--r); font-size: 16px; text-align: center; text-wrap: balance; }
+      body[data-look=yokai] #hint { background: var(--panel); color: var(--ink); }
+      #acts { display: flex; gap: 6px; margin-bottom: 6px; pointer-events: none; } #acts button { pointer-events: auto; }
+      #acts .all { margin-right: auto; } #acts .eye { margin-left: auto; } #acts .stop + .eye { margin-left: 0; } #acts .go { flex: 1; font-size: 20px; }
+      #acts .act { position: relative; overflow: hidden; flex: 1 1 0; min-width: 0; padding: 0 6px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #6b6475; color: var(--paper); line-height: 1.02; font-size: 16px; }
+      #acts .act i { position: absolute; inset: 0 auto 0 0; background: var(--you); } #acts .act canvas { position: relative; flex: none; width: 24px; height: 24px; } #acts .act span { position: relative; text-align: left; }
+      #acts .act.lit { box-shadow: 0 0 0 3px var(--pick); } #acts .small { flex: 1 1 0; } #acts .stop { padding: 0 10px; margin-left: auto; } #acts .drop { width: 44px; padding: 0; flex: none; }
+      #cards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--line); gap: var(--b); border: var(--b) solid var(--line); border-radius: var(--r); touch-action: none; cursor: pointer; }
+      .card { position: relative; display: grid; justify-items: center; padding: 4px 0 7px; background: var(--you); color: var(--paper); }
+      .card canvas { width: 23px; height: 23px; } .card b { font-weight: 400; font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums; }
+      .card i { position: absolute; left: 0; bottom: 0; height: 4px; background: #9fd86a; }
+      .card.hot i { background: #ff7a5c; } .card.shaky { animation: shake .35s infinite; } .card.on { box-shadow: inset 0 0 0 3px var(--pick), 0 -5px 0 var(--pick); z-index: 1; }
+      .card.lost { background: #6b6475; opacity: .65; } .card.dry b { text-decoration: line-through; }
+      @keyframes shake { 50% { background: var(--them); } }
+      body[data-look=pixel] :is(.card, #acts, .how) canvas { image-rendering: pixelated; }
+
+      .sheet { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(var(--t) + 4px) var(--rt) var(--bt) var(--l); overflow: auto; }
+      .sheet > div { width: min(100%, 372px); padding: 18px 18px 20px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
+      .sheet h1, .sheet h2 { margin: 0; font-weight: 400; font-size: 34px; line-height: 1.05; } #end[data-won=false] h2 { color: var(--them); }
+      .sheet p { margin: 8px 0 0; } .two { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; } .two button + button { border-left: 0; }
+      .how b { font-weight: 400; color: var(--them); } .how { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 9px; } .how li { display: grid; grid-template-columns: 58px 1fr; gap: 11px; align-items: center; } .how svg { display: block; width: 58px; height: 42px; background: #d9d9a0; border: 1px solid var(--line); }
+      .big { display: block; width: 100%; margin-top: 16px; min-height: 54px; font-size: 22px; background: var(--on); color: var(--onink); } .plain { display: block; width: 100%; margin-top: 8px; }
+      #told p { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); } #told { margin-top: 12px; } #told b { font-weight: 400; text-align: right; }
+      #paused { position: fixed; top: calc(var(--t) + 54px); left: var(--l); right: var(--rt); max-width: 372px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; background: var(--panel); border: var(--b) solid var(--line); border-radius: var(--r); }
+      #paused p { margin: 0; grid-column: 1 / -1; } #paused b { font-weight: 400; color: var(--them); } #pace { font-size: 15px; opacity: .8; }
       #sorry { position: fixed; inset: 40% 24px auto; text-align: center; color: #fff; }
-      @media (max-height: 480px) { #zoom { position: fixed; right: max(10px, env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); margin: 0; } #foot { max-width: 420px; margin: 0; } }
+      @media (max-height: 480px) {
+        #foot > * { margin-left: 0; } #foot { display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: 6px 10px; align-items: end; } #hint { grid-column: 1 / -1; margin: 0; } #acts { grid-column: 2; grid-row: 2; margin: 0; max-width: 400px; width: 100%; margin-left: auto; } #cards { grid-row: 2; width: 100%; }
+        #menu > div { width: min(100%, 720px); display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; padding: 14px 18px; } #menu .left { grid-row: 1 / 3; } #menu .how { margin-top: 0; } #play { align-self: end; margin-top: 10px; }
+      }
+      @media (max-height: 620px) and (max-width: 480px) { .sheet h1 { font-size: 28px; } .sheet > div { padding: 12px 14px; } .how { gap: 6px; margin-top: 10px; } .two { margin-top: 10px; } .big { margin-top: 11px; } body { font-size: 16px; } }
+      @media (prefers-reduced-motion: reduce) { .card.shaky { animation: none; background: var(--them); } }
     </style>
   </head>
-  <body data-look="print">
+  <body data-look="print" data-mode="menu" data-view="watch">
     <div id="scene"></div>
-    <canvas id="over" role="img" aria-label="A battle between two samurai armies that plays itself"></canvas>
-    <nav id="looks" aria-label="Look"><button data-id="print">Woodblock</button><button data-id="diorama">Miniature</button><button data-id="pixel">Pixel</button><button data-id="yokai">Yokai</button></nav>
+    <canvas id="over" role="img" aria-label="The battlefield"></canvas>
     <p id="sorry" hidden>This look needs 3D graphics, which this browser has switched off. Pixel still works.</p>
-    <div id="foot"><button id="zoom">Up close</button><div id="odds"><span id="you"></span><span id="them"></span><div><i></i></div></div><div id="cards"></div></div>
+    <div id="top">
+      <button id="pause" aria-label="Pause"><svg width="16" height="18" viewBox="0 0 16 18"><path d="M1 1h5v16H1zM10 1h5v16h-5z" fill="currentColor" /></svg></button>
+      <div id="odds"><span id="you"></span><div><i></i></div><span id="them"></span></div>
+    </div>
+    <div id="foot"><p id="hint" hidden></p><div id="acts"></div><div id="cards" role="group" aria-label="Your units"></div></div>
+    <button id="orders">Orders</button>
+
+    <section id="menu" class="sheet scroll"><div>
+      <div class="left">
+        <h1></h1><p id="story"></p>
+        <div id="looks" class="two" role="group" aria-label="Look"></div>
+        <div id="size" class="two" role="group" aria-label="Your army"><button data-k="1" aria-pressed="true">500 men</button><button data-k="2" aria-pressed="false">1,000 men</button></div>
+      </div>
+      <ul class="how">
+        <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M8 30Q28 20 50 28" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M8 30Q28 20 50 28" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M7 12h12v9H7zM23 8h12v9H23zM39 10h12v9H39z" fill="#2f5d8c" stroke="#2b2433" /></svg><span>Pick units, then <b>draw a line</b>. They form up on it.</span></li>
+        <li><svg viewBox="0 0 58 42" aria-hidden="true"><path d="M12 34Q14 14 38 14" fill="none" stroke="#2b2433" stroke-width="6" stroke-linecap="round" /><path d="M12 34Q14 14 38 14" fill="none" stroke="#f2b632" stroke-width="3.4" stroke-linecap="round" /><path d="M6 24h12v13H6z" fill="#2f5d8c" stroke="#2b2433" /><path d="M39 6h12v14H39z" fill="#cf4630" stroke="#2b2433" /></svg><span><b>Pull a flag</b> along the way to go. End on an enemy to attack.</span></li>
+        <li><svg viewBox="0 0 58 42" aria-hidden="true"><circle cx="19" cy="25" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><circle cx="39" cy="17" r="6" fill="#f7ecd0" stroke="#2b2433" stroke-width="2" /><path d="M10 31l-5 4M48 11l5-4" stroke="#2b2433" stroke-width="2.4" stroke-linecap="round" /></svg><span><b>Two fingers</b> move and zoom. <b>Watch</b> takes you down to the fighting.</span></li>
+      </ul>
+      <button id="play" class="big">To the field</button>
+    </div></section>
+    <section id="paused" hidden><p><b>Paused.</b> You can still give orders.</p><button id="resume" class="go">Go on</button><button id="quit">Leave</button><p id="pace"></p></section>
+    <section id="end" class="sheet" hidden><div><h2></h2><div id="told"></div><button id="again" class="big">Fight again</button><button id="change" class="plain">Change your army</button></div></section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

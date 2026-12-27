@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@fontsource/pixelify-sans": "^6.0.0",
+    "@fontsource/silkscreen": "^6.0.0",
     "@fontsource/zen-antique": "^6.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"

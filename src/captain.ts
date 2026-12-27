@@ -19,7 +19,7 @@ export class Captain {
     if (!mine.length || !foes.length) return;
     const up = this.side ? -1 : 1, first = mine.filter((u) => u.wave === 1), away = (u: Unit) => Math.min(...foes.map((f) => dist(at(u), at(f))));
     // the reserve comes on when the first line has had its go
-    if (!this.second && (sim.time > 48 || first.length <= 3)) this.second = true;
+    if (!this.second && (sim.time > 60 || first.length <= 3)) this.second = true;
     const busy = new Map<Unit, number>();
     for (const u of mine) if (u.foe) busy.set(u.foe, (busy.get(u.foe) ?? 0) + 1);
 
@@ -35,7 +35,7 @@ export class Captain {
         }
         continue;
       }
-      if (u.kind === 'cav') { // round the side first, then into the bows, the guns or somebody's back
+      if (u.kind === 'horse') { // round the side first, then into the bows, the guns or somebody's back
         if (stage === 0) { const x = u.cx < 0 ? -50 : 50, y = foes.reduce((n, f) => n + f.cy, 0) / foes.length - up * 12; sim.go({ u, x, y, f: up * Math.PI / 2, cols: u.cols }); this.stage.set(u, 1); continue; }
         if (stage === 1 && u.order === 'move' && near > 14) continue;
         this.stage.set(u, 2);
@@ -59,12 +59,12 @@ export class Captain {
         this.stage.set(u, 1);
       }
       if (!u.foe || u.foe.state !== 'ok' || (u.contact < 0.05 && dist(at(u), at(u.foe)) > near + 14)) this.go(u, this.pick(u, foes, busy));
-      if (u.kind !== 'yari' && near < 12 && !u.rest) sim.skill(u);
+      if (u.kind !== 'spear' && near < 12 && !u.rest) sim.skill(u);
     }
   }
   private go(u: Unit, t: Unit): void { this.sim.attack(u, t); }
   private pick(u: Unit, foes: Unit[], busy: Map<Unit, number>): Unit {
-    const score = (f: Unit) => dist(at(u), at(f)) + 13 * (busy.get(f) ?? 0) + (u.kind === 'yari' && STATS[f.kind].horse ? -12 : 0) + (STATS[u.kind].horse && f.kind === 'yari' ? 40 : 0) + (f.kind === 'general' ? 10 : 0);
+    const score = (f: Unit) => dist(at(u), at(f)) + 13 * (busy.get(f) ?? 0) + (u.kind === 'spear' && STATS[f.kind].mounted ? -12 : 0) + (STATS[u.kind].mounted && f.kind === 'spear' ? 40 : 0) + (f.kind === 'general' ? 10 : 0);
     const t = foes.reduce((b, f) => (score(f) < score(b) ? f : b));
     busy.set(t, (busy.get(t) ?? 0) + 1);
     return t;

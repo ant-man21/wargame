@@ -1,25 +1,20 @@
-// Who turns up. Two to one against you, in two waves, and you have the hill.
+// Who turns up. You have the hill; they have more of everything and come in two waves.
 import type { Muster } from './sim.ts';
+import { STATS } from './units.ts';
 
-export type World = 'sengoku' | 'yokai';
-export const YOURS: Muster[] = [
-  { kind: 'yari', x: -21, y: -34 }, { kind: 'yari', x: 21, y: -34 }, { kind: 'katana', x: 0, y: -33 },
-  { kind: 'teppo', x: 11, y: -46 }, { kind: 'bow', x: -10, y: -46 }, { kind: 'cav', x: 42, y: -48 }, { kind: 'general', x: 0, y: -58 },
+/** Your army grows by bigger units, not by more of them: nine is what a thumb can command. */
+export const YOURS: Muster[] = [ // 500 men
+  { kind: 'spear', x: -23, y: -34 }, { kind: 'spear', x: 0, y: -31 }, { kind: 'spear', x: 23, y: -34 },
+  { kind: 'gun', x: 13, y: -45 }, { kind: 'bow', x: -13, y: -45 }, { kind: 'sword', x: 0, y: -57 },
+  { kind: 'horse', x: -45, y: -46 }, { kind: 'horse', x: 45, y: -46 }, { kind: 'general', x: 0, y: -69 },
 ];
-export const THEIRS: Record<World, Muster[]> = {
-  sengoku: [
-    { kind: 'yari', x: -30, y: 58 }, { kind: 'katana', x: -9, y: 58 }, { kind: 'yari', x: 11, y: 58 }, { kind: 'yari', x: 32, y: 58 },
-    { kind: 'bow', x: -18, y: 70 }, { kind: 'teppo', x: 20, y: 70 }, { kind: 'cav', x: -47, y: 64 },
-    { kind: 'katana', x: 20, y: 84, wave: 2 }, { kind: 'yari', x: -20, y: 84, wave: 2 }, { kind: 'katana', x: 0, y: 84, wave: 2 }, { kind: 'cav', x: 46, y: 82, wave: 2 }, { kind: 'general', x: 0, y: 93, wave: 2 },
-  ],
-  yokai: [
-    { kind: 'yari', x: -30, y: 58 }, { kind: 'katana', x: -9, y: 58 }, { kind: 'katana', x: 11, y: 58 }, { kind: 'yari', x: 32, y: 58 },
-    { kind: 'bow', x: -18, y: 70 }, { kind: 'bow', x: 20, y: 70 }, { kind: 'cav', x: -47, y: 64 },
-    { kind: 'katana', x: -22, y: 84, wave: 2 }, { kind: 'katana', x: 22, y: 84, wave: 2 }, { kind: 'oni', x: 0, y: 84, wave: 2 }, { kind: 'general', x: 0, y: 95, wave: 2 },
-  ],
-};
-/** For the start screen: two lines close enough to fight at once. */
-export const SHOW = (world: World): [Muster[], Muster[]] => [
-  [...YOURS.map((m) => ({ ...m, y: m.y + 18 })), { kind: 'cav', x: -42, y: -28 }],
-  THEIRS[world].filter((m) => m.kind !== 'general').map((m) => ({ ...m, x: m.x, y: m.y - (m.wave === 2 ? 42 : 34), wave: 1 as const })),
+export const THEIRS: Muster[] = [
+  { kind: 'spear', x: -36, y: 54 }, { kind: 'sword', x: -12, y: 54 }, { kind: 'spear', x: 12, y: 54 }, { kind: 'spear', x: 36, y: 54 },
+  { kind: 'bow', x: -20, y: 68 }, { kind: 'gun', x: 20, y: 68 }, { kind: 'horse', x: -50, y: 62 },
+  { kind: 'spear', x: -24, y: 82, wave: 2 }, { kind: 'sword', x: 0, y: 82, wave: 2 }, { kind: 'spear', x: 24, y: 82, wave: 2 }, { kind: 'horse', x: 50, y: 78, wave: 2 }, { kind: 'general', x: 0, y: 92, wave: 2 },
 ];
+/** Their men are a levy: many, not good. */
+for (const m of THEIRS) m.grade = m.kind === 'general' ? 1 : m.wave === 2 ? 0.86 : 0.78;
+/** The same army with `k` times the men in every unit. Being outnumbered bites harder in a big battle, so a big levy is a little worse. */
+export const swell = (list: Muster[], k: number): Muster[] => list.map((m) => ({ ...m, men: Math.round((m.men ?? STATS[m.kind].men) * k), grade: m.grade && m.grade * (k > 1 ? 0.92 : 1) }));
+export const heads = (list: Muster[]) => list.reduce((n, m) => n + (m.men ?? STATS[m.kind].men), 0);
